@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b2a3a">
+  <title>Plano de arquitectura | Juniverse</title>
+  <style>
+    :root{--navy:#0b2a3a;--cyan:#7ad7e8;--paper:#e7f0f3;--ink:#123040;--muted:#5c7380;--line:#c5d6de;--gold:#e3b34a;--coral:#e07a64}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 "Aptos","Segoe UI",sans-serif}
+    button:focus-visible,.chip:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+    .wrap{max-width:1180px;margin:auto;padding:22px 22px 50px}
+    .bar{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}
+    .bar span{color:var(--muted);font-size:.88rem}
+    .kicker{color:#1d6c82;font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:.72rem}
+    h1{font-size:clamp(1.8rem,4vw,2.8rem);line-height:1.05;margin:8px 0}
+    .lead{color:var(--muted);max-width:760px}
+    .studio{display:grid;grid-template-columns:220px 1fr;gap:14px;margin-top:18px}
+    .palette{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+    .chip{width:100%;margin:0 0 8px;text-align:left;border:1px dashed #9bb8c4;background:#f4fbfc;border-radius:8px;padding:10px;cursor:grab;color:var(--ink)}
+    .chip:active{cursor:grabbing}
+    .chip small{display:block;color:var(--muted)}
+    .plan{position:relative;min-height:540px;background:var(--navy);border-radius:16px;overflow:hidden;background-image:linear-gradient(#123447 1px,transparent 1px),linear-gradient(90deg,#123447 1px,transparent 1px);background-size:24px 24px}
+    .room{position:absolute;border:1px solid #3d6b7c;background:#0e3344cc;border-radius:10px;padding:12px;color:#d5eef4}
+    .room h3{margin:0 0 4px;font-size:.95rem;color:var(--cyan)}
+    .room p{margin:0;font-size:.78rem;opacity:.85;min-height:2.4em}
+    .drop{margin-top:10px;min-height:54px;border:1px dashed #5ce1e655;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.8rem;color:#8fb8c4}
+    .drop.filled{border-style:solid;background:#145064;color:#fff;font-weight:700}
+    .drop.good{box-shadow:inset 0 0 0 2px #7ad7e8}
+    .drop.bad{box-shadow:inset 0 0 0 2px var(--coral)}
+    .ghost{position:absolute;pointer-events:none;z-index:9;padding:8px 10px;background:#7ad7e8;color:#0b2a3a;border-radius:8px;font-weight:800;font-size:.8rem}
+    .actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+    .btn{border:0;border-radius:8px;padding:11px 15px;font-weight:750;cursor:pointer;background:#1d6c82;color:#fff}
+    .btn-alt{background:#fff;color:#1d6c82;border:1px solid var(--line)}
+    .report{margin-top:14px;background:#fff;border-radius:12px;padding:16px;border:1px solid var(--line)}
+    .hidden{display:none!important}
+    .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .tags span{background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 9px;font-size:.78rem}
+    @media(max-width:800px){.studio{grid-template-columns:1fr}.plan{min-height:680px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="bar"><b>PLANO DE ARQUITECTURA</b><span>Mesa de diseño · 15–20 min</span></header>
+    <p class="kicker">Arrastra servicios a las salas</p>
+    <h1>Amuebla Juniverse sin mezclar control y pico.</h1>
+    <p class="lead">Cada sala pide una capacidad distinta. Arrastra una ficha del catálogo y suéltala en el recuadro. El plano no admite dos copias del mismo servicio: elige con criterio.</p>
+    <div class="tags"><span>Privado = control</span><span>Público = elasticidad</span><span>PaaS = construir</span><span>SaaS = usar</span></div>
+    <div class="studio">
+      <aside class="palette" id="palette"></aside>
+      <section class="plan" id="plan"></section>
+    </div>
+    <div class="actions"><button class="btn" id="check">Revisar plano</button><button class="btn btn-alt" id="reset">Vaciar salas</button></div>
+    <section class="report hidden" id="report"></section>
+  </main>
+  <script>
+    const services=[
+      {id:"gpu",name:"GPU pública bajo demanda",kind:"IaaS pública"},
+      {id:"private",name:"Almacén privado de RR. HH.",kind:"Nube privada"},
+      {id:"edge",name:"Nodo Edge en la sala demo",kind:"Procesado cercano"},
+      {id:"paas",name:"Plataforma de build y tests",kind:"PaaS"},
+      {id:"saas",name:"Chat y documentos online",kind:"SaaS"},
+      {id:"backup",name:"Backup con restauración",kind:"Copia, no solo disco"}
+    ];
+    const rooms=[
+      {id:"art",name:"Sala de arte",need:"Renders 3D que se triplican dos semanas al trimestre.",accept:"gpu",x:4,y:6,w:46,h:28},
+      {id:"hr",name:"Administración",need:"Nóminas y contratos: no salen del perímetro interno.",accept:"private",x:52,y:6,w:44,h:28},
+      {id:"demo",name:"Escenario AR",need:"La mano se refleja en < 20 ms, red del evento inestable.",accept:"edge",x:4,y:38,w:30,h:28},
+      {id:"dev",name:"Lab de código",need:"Subir, probar y publicar sin parchear servidores.",accept:"paas",x:36,y:38,w:30,h:28},
+      {id:"collab",name:"Oficina distribuida",need:"Reuniones y actas desde cualquier sede.",accept:"saas",x:68,y:38,w:28,h:28},
+      {id:"vault",name:"Cámara de proyectos",need:"Si un archivo se cifra, hay que volver a ayer.",accept:"backup",x:4,y:70,w:92,h:24}
+    ];
+    const placed={};
+    const palette=document.getElementById("palette");
+    const plan=document.getElementById("plan");
+    function chips(){
+      palette.innerHTML="<strong>Catálogo</strong>"+services.map(s=>`<button class="chip" draggable="true" data-id="${s.id}" ${Object.values(placed).includes(s.id)?"disabled style='opacity:.35'":""}><strong>${s.name}</strong><small>${s.kind}</small></button>`).join("");
+      palette.querySelectorAll(".chip").forEach(ch=>{
+        ch.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",ch.dataset.id);e.dataTransfer.effectAllowed="move"});
+        ch.addEventListener("pointerdown",e=>{if(ch.disabled)return;startPointerDrag(e,ch.dataset.id)});
+      });
+    }
+    function roomsDraw(){
+      plan.innerHTML=rooms.map(r=>`<article class="room" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%"><h3>${r.name}</h3><p>${r.need}</p><div class="drop" data-room="${r.id}">${placed[r.id]?services.find(s=>s.id===placed[r.id]).name:"Suelta un servicio"}</div></article>`).join("");
+      plan.querySelectorAll(".drop").forEach(z=>{
+        z.addEventListener("dragover",e=>{e.preventDefault();z.style.background="#145064"});
+        z.addEventListener("dragleave",()=>z.style.background="");
+        z.addEventListener("drop",e=>{e.preventDefault();assign(z.dataset.room,e.dataTransfer.getData("text/plain"))});
+      });
+    }
+    let ghost=null,dragId=null;
+    function startPointerDrag(e,id){
+      dragId=id;ghost=document.createElement("div");ghost.className="ghost";ghost.textContent=services.find(s=>s.id===id).name;
+      document.body.appendChild(ghost);moveGhost(e);
+      const move=ev=>{moveGhost(ev)};
+      const up=ev=>{
+        const el=document.elementFromPoint(ev.clientX,ev.clientY);
+        const drop=el&&el.closest(".drop");
+        if(drop)assign(drop.dataset.room,dragId);
+        ghost.remove();ghost=null;dragId=null;
+        removeEventListener("pointermove",move);removeEventListener("pointerup",up);
+      };
+      addEventListener("pointermove",move);addEventListener("pointerup",up);
+    }
+    function moveGhost(e){if(!ghost)return;ghost.style.left=e.clientX+8+"px";ghost.style.top=e.clientY+8+"px"}
+    function assign(room,id){
+      if(!id)return;
+      Object.keys(placed).forEach(k=>{if(placed[k]===id)delete placed[k]});
+      placed[room]=id;chips();roomsDraw();
+    }
+    document.getElementById("reset").onclick=()=>{Object.keys(placed).forEach(k=>delete placed[k]);document.getElementById("report").classList.add("hidden");chips();roomsDraw()};
+    document.getElementById("check").onclick=()=>{
+      let n=0;
+      rooms.forEach(r=>{
+        const z=plan.querySelector(`[data-room="${r.id}"]`);
+        const ok=placed[r.id]===r.accept;
+        if(ok)n++;
+        z.classList.toggle("good",ok);z.classList.toggle("bad",!!placed[r.id]&&!ok);z.classList.toggle("filled",!!placed[r.id]);
+      });
+      const report=document.getElementById("report");report.classList.remove("hidden");
+      report.innerHTML=`<div class="kicker">Acta de arquitectura</div><h2>${n} de 6 salas bien equipadas</h2>
+        <p>${rooms.map(r=>`${r.name}: ${placed[r.id]?services.find(s=>s.id===placed[r.id]).name:"vacía"} ${placed[r.id]===r.accept?"✓":"(mejor: "+services.find(s=>s.id===r.accept).name+")"}`).join("<br>")}</p>
+        <p>Híbrida no es “un poco de todo sin criterio”: es reservar control para lo sensible y elasticidad para lo que oscila. Backup no es el mismo disco donde se trabaja.</p>`;
+    };
+    chips();roomsDraw();
+  </script>
+</body>
+</html>

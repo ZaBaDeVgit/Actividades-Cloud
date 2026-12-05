@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090e1c">
+  <title>Viaje del paquete | Latencia visible</title>
+  <style>
+    :root{--bg:#090e1c;--ink:#e8eefc;--muted:#8b97c2;--line:#243056;--pink:#ff7ad9;--cyan:#5ce1ff;--lime:#c6ff6a;--warn:#ff8a6a}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 20% 0,#1a2150,var(--bg));color:var(--ink);font:16px/1.5 "Aptos","Segoe UI",sans-serif}
+    button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+    .wrap{max-width:1100px;margin:auto;padding:22px 22px 50px}
+    .bar{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px;font-size:.88rem}
+    .bar span{color:var(--muted)}
+    h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.05;margin:8px 0}
+    .kicker{letter-spacing:.14em;text-transform:uppercase;font-weight:800;font-size:.72rem;color:var(--pink)}
+    .lead{color:var(--muted);max-width:740px}
+    .track{margin-top:20px;position:relative;height:220px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(#101738,#0b1228);overflow:hidden}
+    .lane{position:absolute;left:8%;right:8%;height:8px;background:#243056;border-radius:8px;top:50%;transform:translateY(-50%)}
+    .stop{position:absolute;top:28%;width:90px;text-align:center;font-size:.75rem;font-weight:800;letter-spacing:.06em}
+    .stop i{display:block;width:22px;height:22px;border-radius:50%;margin:0 auto 8px;border:2px solid var(--cyan);background:#0b1228}
+    .stop.active i{background:var(--cyan);box-shadow:0 0 18px var(--cyan)}
+    .pkt{position:absolute;top:46%;width:22px;height:22px;margin-left:-11px;border-radius:6px;background:var(--pink);box-shadow:0 0 16px var(--pink);transform:translateX(0);z-index:3}
+    .pkt.late{background:var(--warn);box-shadow:0 0 16px var(--warn)}
+    .pkt.ok{background:var(--lime);box-shadow:0 0 16px var(--lime)}
+    .timer{position:absolute;right:16px;top:12px;font-variant-numeric:tabular-nums;color:var(--lime);font-weight:800}
+    .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+    .card{background:#121a3a;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;text-align:left;color:inherit}
+    .card.on{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
+    .card small{display:block;color:var(--muted)}
+    .layers{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+    .ly{background:#0e1633;border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;color:inherit}
+    .ly.sel{border-color:var(--cyan);background:#15224a}
+    .ly strong{display:block}
+    .ly small{color:var(--muted)}
+    .btn{margin-top:14px;border:0;border-radius:8px;padding:11px 16px;font-weight:750;cursor:pointer;background:var(--pink);color:#1a0a16}
+    .btn-alt{background:transparent;color:var(--cyan);border:1px solid var(--line)}
+    .msg{margin-top:12px;min-height:3em;color:#c9d4ff}
+    .report{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#101738}
+    .hidden{display:none!important}
+    @media(max-width:700px){.cards,.layers{grid-template-columns:1fr 1fr}.stop{font-size:.65rem;width:70px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="bar"><b>VIAJE DEL PAQUETE</b><span>Animación de latencia · 15–20 min</span></header>
+    <p class="kicker">Elige señal · elige capa · pulsa play</p>
+    <h1>Mira cómo el milisegundo se come el gesto.</h1>
+    <p class="lead">Cuatro señales salen del mismo estudio. Asigna dónde se procesan y reproduce el viaje. Si mandas un gesto de AR a la nube central, el paquete llega tarde. Si mandas un informe mensual al sensor, le falta contexto.</p>
+    <div class="track" id="track">
+      <div class="lane"></div>
+      <div class="stop" style="left:8%"><i></i>SENSOR</div>
+      <div class="stop" style="left:32%"><i></i>EDGE</div>
+      <div class="stop" style="left:56%"><i></i>FOG</div>
+      <div class="stop" style="left:80%"><i></i>CLOUD</div>
+      <div class="pkt" id="pkt"></div>
+      <div class="timer" id="timer">0 ms</div>
+    </div>
+    <div class="cards" id="signals"></div>
+    <p style="margin:16px 0 0;font-size:.85rem;color:var(--muted)">Capa de procesamiento</p>
+    <div class="layers" id="layers"></div>
+    <button class="btn" id="play">Reproducir viaje</button>
+    <button class="btn btn-alt" id="next" disabled>Siguiente señal</button>
+    <p class="msg" id="msg">Elige una señal y una capa para empezar.</p>
+    <section class="report hidden" id="report"></section>
+  </main>
+  <script>
+    const layers=[{id:"mist",name:"Mist",ms:8,x:12},{id:"edge",name:"Edge",ms:22,x:36},{id:"fog",name:"Fog",ms:55,x:60},{id:"cloud",name:"Cloud",ms:190,x:84}];
+    const signals=[
+      {id:"ar",name:"Gesto AR",need:"Respuesta < 20 ms",best:"edge",limit:20,story:"La mano se mueve en la demo. Si el paquete cruza el océano, la escena llega tarde."},
+      {id:"temp",name:"Umbral de frío",need:"Decidir aunque no haya red",best:"mist",limit:15,story:"El sensor de la cámara frigorífica puede apitar solo. No espera a Madrid."},
+      {id:"plant",name:"Ocho líneas a la vez",need:"Agregar la nave",best:"fog",limit:80,story:"Una pasarela ve todas las líneas. El sensor aislado no coordina la planta."},
+      {id:"year",name:"Histórico energético",need:"Años de datos de todas las sedes",best:"cloud",limit:500,story:"Aquí el milisegundo no manda: manda el volumen y el modelo."}
+    ];
+    let sig=0,layer="edge",done=[],busy=false;
+    const stops=[...document.querySelectorAll(".stop")];
+    function paint(){
+      document.getElementById("signals").innerHTML=signals.map((s,i)=>`<button class="card ${i===sig?"on":""}" data-i="${i}" ${done.includes(i)?"style='opacity:.55'":""}><strong>${s.name}</strong><small>${s.need}</small></button>`).join("");
+      document.getElementById("layers").innerHTML=layers.map(l=>`<button class="ly ${l.id===layer?"sel":""}" data-id="${l.id}"><strong>${l.name}</strong><small>${l.ms} ms de referencia</small></button>`).join("");
+      document.querySelectorAll(".card").forEach(b=>b.onclick=()=>{if(busy)return;sig=+b.dataset.i;paint();document.getElementById("msg").textContent=signals[sig].story});
+      document.querySelectorAll(".ly").forEach(b=>b.onclick=()=>{if(busy)return;layer=b.dataset.id;paint()});
+    }
+    function play(){
+      if(busy)return;busy=true;
+      const s=signals[sig], L=layers.find(l=>l.id===layer);
+      const pkt=document.getElementById("pkt");const timer=document.getElementById("timer");
+      pkt.className="pkt";pkt.style.left="8%";
+      stops.forEach((st,i)=>st.classList.toggle("active",["mist","edge","fog","cloud"].indexOf(layer)===i));
+      const start=performance.now();
+      function frame(now){
+        const t=Math.min(1,(now-start)/Math.max(900,L.ms*12));
+        pkt.style.left=(8+t*(L.x-8))+"%";
+        timer.textContent=Math.round(t*L.ms)+" ms";
+        if(t<1) requestAnimationFrame(frame);
+        else {
+          const ok=layer===s.best;
+          const late=L.ms>s.limit;
+          pkt.classList.add(ok&&!late?"ok":"late");
+          const text=ok?`Llegó en ${L.ms} ms. Encaja con «${s.need}».`:late?`Tarde: ${L.ms} ms para un límite de ${s.limit} ms. ${s.story}`:`Rápido, pero incompleto: esta señal necesita ${s.best.toUpperCase()}. ${s.story}`;
+          document.getElementById("msg").textContent=text;
+          if(!done.includes(sig)) done.push(sig);
+          document.getElementById("next").disabled=done.length===signals.length;
+          busy=false;
+          if(done.length===signals.length) finish();
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    function finish(){
+      const report=document.getElementById("report");report.classList.remove("hidden");
+      report.innerHTML=`<div class="kicker">Bitácora de viajes</div><h2>Cuatro señales, cuatro distancias.</h2>
+        <p>Mist piensa en el propio aparato. Edge, al lado. Fog, en la nave. Cloud, en el histórico. La nube no es lenta “por ser nube”: es lejana cuando el gesto no puede esperar.</p>
+        <p>Extensión: dibujad qué viaja en bruto y qué viaja como resumen si se corta internet en el evento de lanzamiento.</p>`;
+    }
+    document.getElementById("play").onclick=play;
+    document.getElementById("next").onclick=()=>{const nxt=signals.findIndex((_,i)=>!done.includes(i));if(nxt>=0){sig=nxt;paint();document.getElementById("msg").textContent=signals[sig].story}};
+    paint();
+  </script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#140c1c">
+  <title>Ciudad en apagones | Responsabilidad compartida</title>
+  <style>
+    :root{--bg:#140c1c;--ink:#f3e9f4;--muted:#b39bb8;--line:#3a2744;--neon:#ffb86b;--pink:#ff6ea8;--blue:#7ad7ff;--green:#7dffb3}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(#1a1024,#140c1c 40%,#241226);color:var(--ink);font:16px/1.45 "Aptos","Segoe UI",sans-serif}
+    button:focus-visible{outline:3px solid var(--neon);outline-offset:3px}
+    .wrap{max-width:1180px;margin:auto;padding:22px 22px 48px}
+    .bar{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}
+    .bar span{color:var(--muted);font-size:.88rem}
+    h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.05;margin:8px 0}
+    .kicker{color:var(--pink);letter-spacing:.12em;text-transform:uppercase;font-weight:800;font-size:.72rem}
+    .lead{color:var(--muted);max-width:760px}
+    .city{position:relative;height:340px;margin-top:16px;border-radius:16px;overflow:hidden;background:linear-gradient(#2a1640,#1a1028 55%,#3a2030);border:1px solid var(--line)}
+    .moon{position:absolute;right:40px;top:24px;width:54px;height:54px;border-radius:50%;background:#ffe6a8;box-shadow:0 0 40px #ffe6a8}
+    .b{position:absolute;bottom:36px;background:#221430;border:1px solid #4a3158;border-radius:6px 6px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px 6px 0}
+    .b i{display:block;height:10px;background:#3a2748;border-radius:1px}
+    .b.on i{background:var(--neon);box-shadow:0 0 8px var(--neon)}
+    .b.fail i{background:#4a2030;animation:blink 1s steps(2) infinite}
+    .b label{position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:.68rem;letter-spacing:.04em}
+    @keyframes blink{50%{opacity:.35}}
+    .street{position:absolute;left:0;right:0;bottom:0;height:36px;background:#1a1018;border-top:3px solid #c9a27a}
+    .teams{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px}
+    .team{border:1px dashed #c98bb8;background:#241428;color:var(--ink);border-radius:10px;padding:10px 12px;cursor:grab}
+    .team small{display:block;color:var(--muted)}
+    .log{margin-top:14px;background:#1c1224;border:1px solid var(--line);border-radius:10px;padding:12px;min-height:70px;color:#e7cfe6}
+    .incident{margin-top:12px;padding:12px;border-left:4px solid var(--pink);background:#241428;border-radius:6px}
+    .btn{margin-top:12px;border:0;border-radius:8px;padding:10px 14px;font-weight:750;cursor:pointer;background:var(--pink);color:#2a0a16}
+    .report{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px}
+    .hidden{display:none!important}
+    .ghost{position:fixed;z-index:9;padding:8px 10px;background:var(--pink);color:#2a0a16;border-radius:8px;font-weight:800;pointer-events:none}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="bar"><b>CIUDAD EN APAGONES</b><span>Noche de incidentes · 15–20 min</span></header>
+    <p class="kicker">Arrastra un equipo al edificio oscuro</p>
+    <h1>No todo apagón se apaga desde el proveedor.</h1>
+    <p class="lead">Seis edificios de Juniverse se quedan a oscuras. Cada fallo pide un tipo de respuesta: a veces escala, a veces restaura, a veces es cosa vuestra (identidad), a veces solo el proveedor de SaaS puede actuar.</p>
+    <div class="city" id="city">
+      <div class="moon"></div>
+      <div class="street"></div>
+    </div>
+    <div class="incident" id="brief"></div>
+    <div class="teams" id="teams"></div>
+    <div class="log" id="log">Arrastra un equipo y suéltalo sobre el edificio que parpadea.</div>
+    <section class="report hidden" id="report"></section>
+  </main>
+  <script>
+    const buildings=[
+      {id:"game",name:"Servidores del juego",x:6,w:14,h:46,need:"scale",why:"La cola crece: hace falta capacidad de cómputo elástica, no un parche de Word."},
+      {id:"hr",name:"Nóminas",x:22,w:12,h:34,need:"iam",why:"El acceso se filtró por un permiso interno. En SaaS o IaaS, usuarios y permisos siguen siendo del cliente."},
+      {id:"vault",name:"Cámara 3D",x:36,w:16,h:52,need:"backup",why:"Un archivo se cifró. El disco activo no basta: hace falta restaurar una copia de verdad."},
+      {id:"demo",name:"Sala AR",x:54,w:13,h:40,need:"edge",why:"La nube central llega tarde. El gesto debe procesarse al borde, en la propia sala."},
+      {id:"mail",name:"Correo SaaS",x:70,w:12,h:30,need:"wait",why:"Es una aplicación lista (SaaS). No administráis el sistema: abrís ticket y comunicáis; no parcheáis el servidor."},
+      {id:"bill",name:"Factura GPU",x:84,w:12,h:24,need:"off",why:"Las instancias siguen encendidas después del pico. El coste cloud no se apaga solo."}
+    ];
+    const teams=[
+      {id:"scale",name:"Escalado IaaS",tip:"Más GPU / más instancias"},
+      {id:"iam",name:"Identidad",tip:"Permisos, cuentas, MFA"},
+      {id:"backup",name:"Restauración",tip:"Copia verificada"},
+      {id:"edge",name:"Equipo Edge",tip:"Procesar en sala"},
+      {id:"wait",name:"Esperar al SaaS",tip:"El proveedor opera la app"},
+      {id:"off",name:"Apagar ocioso",tip:"Control de costes"}
+    ];
+    let current=0,score=0,order=[...buildings.keys()].sort(()=>Math.random()-.5);
+    const city=document.getElementById("city");
+    function sky(){
+      city.querySelectorAll(".b").forEach(n=>n.remove());
+      buildings.forEach((b,i)=>{
+        const el=document.createElement("div");
+        el.className="b"+(solved.has(b.id)?" on":order[current]===i?" fail":"");
+        el.dataset.id=b.id;el.style.left=b.x+"%";el.style.width=b.w+"%";el.style.height=b.h+"%";
+        el.innerHTML="<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><label>"+b.name+"</label>";
+        city.appendChild(el);
+      });
+    }
+    const solved=new Set();
+    function brief(){
+      const b=buildings[order[current]];
+      document.getElementById("brief").innerHTML=`<strong>Incidente ${current+1}/6 · ${b.name}</strong><br>El edificio parpadea. Elige el equipo que realmente puede devolver la luz.`;
+      sky();
+    }
+    document.getElementById("teams").innerHTML=teams.map(t=>`<button class="team" draggable="true" data-id="${t.id}"><strong>${t.name}</strong><small>${t.tip}</small></button>`).join("");
+    let ghost=null,dragId=null;
+    document.querySelectorAll(".team").forEach(t=>{
+      t.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",t.dataset.id));
+      t.addEventListener("pointerdown",e=>{
+        dragId=t.dataset.id;ghost=document.createElement("div");ghost.className="ghost";ghost.textContent=t.querySelector("strong").textContent;document.body.appendChild(ghost);
+        const move=ev=>{ghost.style.left=ev.clientX+10+"px";ghost.style.top=ev.clientY+10+"px"};
+        const up=ev=>{
+          const hit=document.elementFromPoint(ev.clientX,ev.clientY);
+          const b=hit&&hit.closest(".b");
+          if(b) resolve(b.dataset.id,dragId);
+          ghost.remove();ghost=null;removeEventListener("pointermove",move);removeEventListener("pointerup",up);
+        };
+        addEventListener("pointermove",move);addEventListener("pointerup",up);
+      });
+    });
+    city.addEventListener("dragover",e=>e.preventDefault());
+    city.addEventListener("drop",e=>{
+      e.preventDefault();
+      const hit=e.target.closest(".b");
+      if(hit) resolve(hit.dataset.id,e.dataTransfer.getData("text/plain"));
+    });
+    function resolve(buildingId,teamId){
+      const b=buildings[order[current]];
+      if(buildingId!==b.id){document.getElementById("log").textContent="Ese edificio no es el incidente activo. Mira el que parpadea.";return}
+      const ok=teamId===b.need;
+      if(ok){score++;solved.add(b.id);document.getElementById("log").textContent="Luces on. "+b.why;}
+      else document.getElementById("log").textContent="Sigue oscuro. "+b.why;
+      current++;
+      if(current>=buildings.length) finish(); else brief();
+    }
+    function finish(){
+      sky();
+      const r=document.getElementById("report");r.classList.remove("hidden");
+      r.innerHTML=`<div class="kicker">Amanecer</div><h2>${score} de 6 luces bien recuperadas</h2>
+        <p>IaaS te deja escalar y apagar. El backup es un proceso, no un disco. IAM es vuestro aunque el correo sea SaaS. Y un SaaS caído no se arregla instalando un parche en “vuestra” máquina, porque esa máquina no es vuestra.</p>
+        <p>Debate: ¿qué incidente aceptaríais comunicar a jugadores y cuál, solo a dirección?</p>
+        <button class="btn" onclick="location.reload()">Otra noche</button>`;
+    }
+    brief();
+  </script>
+</body>
+</html>

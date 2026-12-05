@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12332c">
+  <title>Curva de demanda | Elasticidad</title>
+  <style>
+    :root{--bg:#eef6f1;--ink:#14302b;--muted:#5e7872;--line:#cfe0d8;--green:#1f7a64;--lime:#c8e86a;--coral:#e0715c;--gold:#e2b84d}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Aptos","Segoe UI",sans-serif}
+    input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+    .wrap{max-width:1120px;margin:auto;padding:22px 24px 50px}
+    .bar{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}
+    .bar span{color:var(--muted);font-size:.88rem}
+    h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.05;margin:8px 0}
+    .kicker{color:var(--green);font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:.72rem}
+    .lead{color:var(--muted);max-width:760px}
+    .board{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+    svg{width:100%;height:auto;display:block}
+    .blocks{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:14px}
+    .blk{background:#f4faf6;border:1px solid var(--line);border-radius:10px;padding:10px}
+    .blk label{display:flex;justify-content:space-between;font-size:.82rem;font-weight:700}
+    .blk input{width:100%;accent-color:var(--green);margin-top:8px}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+    .st{background:#14302b;color:#e7f6ef;border-radius:10px;padding:12px}
+    .st small{display:block;opacity:.7}
+    .st strong{font-size:1.3rem}
+    .st.bad{background:#6b2f26}
+    .presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .presets button,.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;color:var(--ink)}
+    .btn-main{background:var(--green);color:#fff;border:0;padding:11px 16px}
+    .report{margin-top:14px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:12px}
+    .hidden{display:none!important}
+    .legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted);margin-top:6px}
+    .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+    @media(max-width:700px){.blocks,.stats{grid-template-columns:1fr 1fr}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="bar"><b>CURVA DE DEMANDA</b><span>Pintar capacidad · 20–25 min</span></header>
+    <p class="kicker">Seis bloques de cuatro horas</p>
+    <h1>El pico de las 18:00 no cabe en una media.</h1>
+    <p class="lead">La línea lima es lo que piden los jugadores. Tú pintas la capacidad contratada por tramos. Si te quedas corto, hay cortes (rojo). Si te pasas, pagas aire (oro). Compara un día “siempre al máximo” con uno elástico.</p>
+    <section class="board">
+      <svg viewBox="0 0 720 240" role="img" aria-label="Demanda frente a capacidad">
+        <rect x="40" y="16" width="660" height="180" fill="#f7fbf8"/>
+        <g id="grid"></g>
+        <polygon id="waste" fill="#e2b84d55"></polygon>
+        <polygon id="fail" fill="#e0715c66"></polygon>
+        <polyline id="capLine" fill="none" stroke="#1f7a64" stroke-width="3"/>
+        <polyline id="demLine" fill="none" stroke="#8fb83a" stroke-width="3"/>
+        <text x="40" y="220" fill="#5e7872" font-size="12">00:00</text>
+        <text x="360" y="220" fill="#5e7872" font-size="12">12:00</text>
+        <text x="660" y="220" fill="#5e7872" font-size="12">24:00</text>
+      </svg>
+      <div class="legend"><span><i style="background:#8fb83a"></i>Demanda</span><span><i style="background:#1f7a64"></i>Tu capacidad</span><span><i style="background:#e2b84d"></i>Desperdicio</span><span><i style="background:#e0715c"></i>Caídas</span></div>
+      <div class="blocks" id="blocks"></div>
+      <div class="stats">
+        <div class="st"><small>Cobertura</small><strong id="cov">0%</strong></div>
+        <div class="st" id="stWaste"><small>Horas de aire pagado</small><strong id="wasteN">0</strong></div>
+        <div class="st" id="stFail"><small>Demanda sin servir</small><strong id="failN">0</strong></div>
+        <div class="st"><small>Coste del día (didáctico)</small><strong id="cost">0 €</strong></div>
+      </div>
+      <div class="presets">
+        <button type="button" data-p="flat">Todo al máximo</button>
+        <button type="button" data-p="mean">A la media</button>
+        <button type="button" data-p="fit">Seguir el pico</button>
+        <button type="button" class="btn-main" id="lock">Fijar propuesta</button>
+      </div>
+    </section>
+    <section class="report hidden" id="report"></section>
+  </main>
+  <script>
+    const demand=[8,6,5,5,6,10,18,28,32,30,34,36,38,40,42,50,78,100,92,70,48,32,20,12];
+    const labels=["00–04","04–08","08–12","12–16","16–20","20–24"];
+    let cap=[40,40,40,40,80,40];
+    const x=h=>40+h*(660/23), y=v=>196-(v/110)*170;
+    function capAt(h){return cap[Math.min(5,Math.floor(h/4))]}
+    function draw(){
+      const grid=document.getElementById("grid");grid.innerHTML="";
+      for(let i=0;i<=4;i++){const yy=16+i*45;grid.innerHTML+=`<line x1="40" y1="${yy}" x2="700" y2="${yy}" stroke="#d5e6dc"/>`}
+      const demPts=demand.map((v,h)=>`${x(h)},${y(v)}`).join(" ");
+      const capPts=demand.map((_,h)=>`${x(h)},${y(capAt(h))}`).join(" ");
+      document.getElementById("demLine").setAttribute("points",demPts);
+      document.getElementById("capLine").setAttribute("points",capPts);
+      let waste="",fail="",w=0,f=0,served=0,total=0,cost=0;
+      demand.forEach((d,h)=>{
+        const c=capAt(h);total+=d;served+=Math.min(d,c);
+        if(c>d){w+=c-d;waste+=`${x(h)},${y(c)} `} 
+        if(d>c){f+=d-c;fail+=`${x(h)},${y(d)} `}
+        cost+=c*1.8;
+      });
+      const wastePoly=demand.map((d,h)=>`${x(h)},${y(Math.max(d,capAt(h)))}`).join(" ")+" "+[...demand.keys()].reverse().map(h=>`${x(h)},${y(demand[h])}`).join(" ");
+      const failPoly=demand.map((d,h)=>`${x(h)},${y(d)}`).join(" ")+" "+[...demand.keys()].reverse().map(h=>`${x(h)},${y(Math.min(demand[h],capAt(h)))}`).join(" ");
+      document.getElementById("waste").setAttribute("points",wastePoly);
+      document.getElementById("fail").setAttribute("points",failPoly);
+      document.getElementById("cov").textContent=Math.round(served/total*100)+"%";
+      document.getElementById("wasteN").textContent=Math.round(w);
+      document.getElementById("failN").textContent=Math.round(f);
+      document.getElementById("cost").textContent=new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(cost);
+      document.getElementById("stWaste").classList.toggle("bad",w>400);
+      document.getElementById("stFail").classList.toggle("bad",f>80);
+    }
+    const blocks=document.getElementById("blocks");
+    function sliders(){
+      blocks.innerHTML=labels.map((l,i)=>`<div class="blk"><label><span>${l}</span><output>${cap[i]}</output></label><input type="range" min="5" max="110" step="5" value="${cap[i]}" data-i="${i}"></div>`).join("");
+      blocks.querySelectorAll("input").forEach(inp=>inp.oninput=()=>{cap[+inp.dataset.i]=+inp.value;inp.previousElementSibling.querySelector("output").textContent=inp.value;draw()});
+    }
+    document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
+      if(b.dataset.p==="flat") cap=[100,100,100,100,100,100];
+      if(b.dataset.p==="mean") cap=[40,40,40,40,40,40];
+      if(b.dataset.p==="fit") cap=[10,15,35,40,100,40];
+      sliders();draw();
+    });
+    document.getElementById("lock").onclick=()=>{
+      const f=+document.getElementById("failN").textContent,w=+document.getElementById("wasteN").textContent;
+      const r=document.getElementById("report");r.classList.remove("hidden");
+      const verdict=f<40&&w<350?"Buena elasticidad: cubres el lanzamiento sin pagar el máximo las 24 h.":f>=40?"Hay cortes en el pico. Sube el bloque 16–20 o activa autoescalado solo ahí.":"Cubre, pero el aire sale caro. Baja madrugada y media mañana.";
+      r.innerHTML=`<div class="kicker">Informe financiero</div><h2>${verdict}</h2>
+        <p>Comprar el máximo todo el año es el error que la nube intenta evitar. Reservar de más “por si acaso” también tiene precio. Un híbrido operativo: base estable + pico elástico + apagado al cerrar.</p>
+        <p>Pregunta final: si el pico dura dos semanas al trimestre, ¿qué parte dejaríais en local y qué parte contrataríais solo esas noches?</p>`;
+    };
+    sliders();draw();
+  </script>
+</body>
+</html>

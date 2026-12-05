@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1b1712">
+  <title>Cableado de planta | Mist · Edge · Fog · Cloud</title>
+  <style>
+    :root{--bg:#f3eee6;--ink:#221c16;--muted:#6d6258;--line:#ddd2c4;--amber:#d98a3a;--teal:#2f7a6d;--navy:#2c4458;--red:#c45c43;--white:#fff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Aptos","Segoe UI",sans-serif}
+    button:focus-visible{outline:3px solid #e8c15a;outline-offset:3px}
+    .wrap{max-width:1180px;margin:auto;padding:22px 22px 48px}
+    .bar{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px;font-size:.88rem}
+    .bar span{color:var(--muted)}
+    h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.05;margin:8px 0}
+    .kicker{letter-spacing:.14em;text-transform:uppercase;font-size:.72rem;font-weight:800;color:var(--amber)}
+    .lead{color:var(--muted);max-width:740px}
+    .floor{position:relative;margin-top:18px;background:#ebe2d4;border:1px solid var(--line);border-radius:16px;min-height:560px;overflow:hidden;background-image:linear-gradient(#e4d8c6 1px,transparent 1px),linear-gradient(90deg,#e4d8c6 1px,transparent 1px);background-size:28px 28px}
+    svg.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+    .machine,.rack{position:absolute;z-index:3;width:150px;padding:10px 12px 12px;border-radius:12px;background:#fffaf3;border:1px solid #d7cbb8;box-shadow:0 8px 0 #d9cbb8}
+    .machine h3,.rack h3{margin:0 0 4px;font-size:.92rem}
+    .machine p,.rack p{margin:0;font-size:.75rem;color:var(--muted)}
+    .port{width:16px;height:16px;border-radius:50%;border:3px solid var(--amber);background:#fff;position:absolute;right:-10px;top:28px;cursor:crosshair;z-index:4}
+    .in{left:-10px;right:auto;border-color:#fff;background:var(--teal);cursor:copy}
+    .machine.ok{border-color:var(--teal);box-shadow:0 8px 0 #b9d2c8}
+    .machine.bad{border-color:var(--red)}
+    .rack{width:132px;text-align:left}
+    .rack[data-id="mist"]{background:#fff6e8}.rack[data-id="edge"]{background:#eef6f3}.rack[data-id="fog"]{background:#e8eef4}.rack[data-id="cloud"]{background:#ece6f4}
+    .hint{margin-top:12px;color:var(--muted);font-size:.9rem}
+    .btn{border:0;border-radius:8px;padding:11px 15px;font-weight:750;cursor:pointer;background:var(--navy);color:#fff}
+    .btn-alt{background:#fff;color:var(--navy);border:1px solid var(--line)}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+    .meters{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .meters span{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:.84rem}
+    .report{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
+    .hidden{display:none!important}
+    @media(max-width:760px){.floor{min-height:720px}.machine,.rack{transform:scale(.92)}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="bar"><b>CABLEADO DE PLANTA</b><span>Taller de capas · 15–20 min</span></header>
+    <p class="kicker">Arrastra un cable desde cada máquina</p>
+    <h1>Conecta cada señal a la capa que debe pensar.</h1>
+    <p class="lead">Pulsa el puerto naranja de una máquina y suelta en Mist, Edge, Fog o Cloud. Verás el dato viajar por el cable. Un enlace correcto se queda en verde; uno forzado al centro cuando hace falta cercanía, en rojo.</p>
+    <div class="floor" id="floor">
+      <svg class="wires" id="svg"></svg>
+    </div>
+    <div class="meters"><span id="done">0 / 8 enlaces</span><span id="score">0 correctos</span><span>Latencia de referencia didáctica</span></div>
+    <p class="hint">Mist = el propio sensor. Edge = dispositivo cerca de la fuente. Fog = pasarela que agrega varias máquinas. Cloud = histórico y análisis global.</p>
+    <div class="actions"><button class="btn" id="check">Validar planta</button><button class="btn btn-alt" id="clear">Soltar cables</button></div>
+    <section class="report hidden" id="report"></section>
+  </main>
+  <script>
+    const machines=[
+      {id:"m1",name:"Cámara frigorífica",need:"Alarma local aunque no haya internet",answer:"mist",x:6,y:8},
+      {id:"m2",name:"Guante AR",need:"Gesto en menos de 20 ms",answer:"edge",x:28,y:8},
+      {id:"m3",name:"Ocho líneas",need:"Agregar alertas de toda la nave",answer:"fog",x:50,y:8},
+      {id:"m4",name:"Sede energética",need:"Tendencias de 5 años",answer:"cloud",x:72,y:8},
+      {id:"m5",name:"Pulsera de prueba",need:"Aviso de pulso en el dispositivo",answer:"mist",x:6,y:38},
+      {id:"m6",name:"Cámara del cruce",need:"Semáforo inmediato, red inestable",answer:"edge",x:28,y:38},
+      {id:"m7",name:"Robots de planta",need:"Coordinar rutas de varios equipos",answer:"fog",x:50,y:38},
+      {id:"m8",name:"Dirección",need:"Informe mensual de todas las sedes",answer:"cloud",x:72,y:38}
+    ];
+    const racks=[
+      {id:"mist",name:"MIST",need:"Sensor / 2 ms",x:8,y:72},
+      {id:"edge",name:"EDGE",need:"Dispositivo / 8 ms",x:32,y:72},
+      {id:"fog",name:"FOG",need:"Pasarela / 35 ms",x:56,y:72},
+      {id:"cloud",name:"CLOUD",need:"Centro / 180 ms",x:80,y:72}
+    ];
+    const links={};
+    const floor=document.getElementById("floor");
+    const svg=document.getElementById("svg");
+    let drag=null,temp=null;
+    function place(){
+      machines.forEach(m=>{
+        const el=document.createElement("div");el.className="machine";el.id=m.id;
+        el.style.left=m.x+"%";el.style.top=m.y+"%";
+        el.innerHTML=`<h3>${m.name}</h3><p>${m.need}</p><i class="port" data-from="${m.id}"></i>`;
+        floor.appendChild(el);
+      });
+      racks.forEach(r=>{
+        const el=document.createElement("div");el.className="rack";el.dataset.id=r.id;
+        el.style.left=r.x+"%";el.style.top=r.y+"%";
+        el.innerHTML=`<h3>${r.name}</h3><p>${r.need}</p><i class="port in" data-to="${r.id}"></i>`;
+        floor.appendChild(el);
+      });
+    }
+    function center(sel){
+      const a=floor.querySelector(sel).getBoundingClientRect();
+      const f=floor.getBoundingClientRect();
+      return {x:a.left-f.left+a.width/2,y:a.top-f.top+a.height/2};
+    }
+    function draw(){
+      svg.innerHTML="";
+      Object.entries(links).forEach(([from,to])=>{
+        const a=center(`#${from} .port`);
+        const b=center(`.rack[data-id="${to}"] .in`);
+        const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+        const d=`M ${a.x} ${a.y} C ${a.x} ${a.y+80}, ${b.x} ${b.y-80}, ${b.x} ${b.y}`;
+        path.setAttribute("d",d);path.setAttribute("fill","none");
+        path.setAttribute("stroke",document.getElementById(from).classList.contains("ok")?"#2f7a6d":document.getElementById(from).classList.contains("bad")?"#c45c43":"#d98a3a");
+        path.setAttribute("stroke-width","3");svg.appendChild(path);
+        const bead=document.createElementNS("http://www.w3.org/2000/svg","circle");
+        bead.setAttribute("r","5");bead.setAttribute("fill","#2c4458");
+        const anim=document.createElementNS("http://www.w3.org/2000/svg","animateMotion");
+        anim.setAttribute("dur","1.6s");anim.setAttribute("repeatCount","indefinite");anim.setAttribute("path",d);
+        bead.appendChild(anim);svg.appendChild(bead);
+      });
+      document.getElementById("done").textContent=`${Object.keys(links).length} / 8 enlaces`;
+    }
+    function pointer(e){const f=floor.getBoundingClientRect();const t=e.touches?e.touches[0]:e;return {x:t.clientX-f.left,y:t.clientY-f.top,raw:t}}
+    floor.addEventListener("pointerdown",e=>{
+      const port=e.target.closest(".port:not(.in)");if(!port)return;
+      drag=port.dataset.from;
+      temp=document.createElementNS("http://www.w3.org/2000/svg","path");
+      temp.setAttribute("fill","none");temp.setAttribute("stroke","#2c4458");temp.setAttribute("stroke-dasharray","6 6");temp.setAttribute("stroke-width","2");
+      svg.appendChild(temp);floor.setPointerCapture(e.pointerId);
+    });
+    floor.addEventListener("pointermove",e=>{
+      if(!drag||!temp)return;
+      const a=center(`#${drag} .port`);const p=pointer(e);
+      temp.setAttribute("d",`M ${a.x} ${a.y} L ${p.x} ${p.y}`);
+    });
+    function endDrag(e){
+      if(!drag)return;
+      const p=e.changedTouches?e.changedTouches[0]:e;
+      const hit=document.elementFromPoint(p.clientX,p.clientY);
+      const to=hit&&hit.closest("[data-to],.rack");
+      if(to){links[drag]=to.dataset.to||to.dataset.id;document.getElementById(drag).classList.remove("ok","bad")}
+      drag=null;temp=null;draw();
+    }
+    floor.addEventListener("pointerup",endDrag);
+    floor.addEventListener("pointercancel",()=>{drag=null;temp=null;draw()});
+    document.getElementById("clear").onclick=()=>{Object.keys(links).forEach(k=>delete links[k]);machines.forEach(m=>document.getElementById(m.id).classList.remove("ok","bad"));document.getElementById("report").classList.add("hidden");document.getElementById("score").textContent="0 correctos";draw()};
+    document.getElementById("check").onclick=()=>{
+      let right=0;
+      machines.forEach(m=>{
+        const el=document.getElementById(m.id);
+        if(links[m.id]===m.answer){el.classList.add("ok");el.classList.remove("bad");right++}else{el.classList.add("bad");el.classList.remove("ok")}
+      });
+      document.getElementById("score").textContent=right+" correctos";
+      draw();
+      const report=document.getElementById("report");report.classList.remove("hidden");
+      report.innerHTML=`<div class="kicker">Informe de cableado</div><h2>${right} de 8 rutas bien tensadas</h2>
+        <p>${machines.map(m=>`<strong>${m.name}:</strong> ${links[m.id]||"sin cable"} ${links[m.id]===m.answer?"✓":"→ "+m.answer}. ${m.need}.`).join("<br>")}</p>
+        <p>Si internet se cae, Mist y Edge siguen decidiendo en planta. Fog coordina la nave. Cloud espera el histórico, no el milisegundo.</p>`;
+    };
+    place();draw();
+    addEventListener("resize",draw);
+  </script>
+</body>
+</html>
