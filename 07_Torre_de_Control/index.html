@@ -60,6 +60,8 @@
     .footer{margin-top:14px;color:var(--muted);font-size:.8rem;display:flex;justify-content:space-between}
     @media(max-width:820px){.grid{grid-template-columns:1fr}.sky{height:220px}.gauges{grid-template-columns:repeat(2,1fr)}}
   </style>
+  <link rel="stylesheet" href="../assets/shared.css">
+  <script src="../assets/progress.js"></script>
 </head>
 <body>
   <main class="wrap">
@@ -182,6 +184,7 @@
       const avg=samples?Math.round(latSum/samples):0;
       const uptime=Math.max(0,Math.round(100-drops/8));
       const score=Math.max(0,100-Math.round(drops/4)-(cost>BUDGET?15:0)-(avg>140?10:0)+(flags.cdn?8:0));
+      CloudLab.finish({kind:"simulation",metric:Math.min(100,score)});
       const report=$("report");report.classList.remove("hidden");
       report.innerHTML=`<div class="kicker">Informe de lanzamiento</div><h2>${uptime>=92?"La sala aguantó el pico.":uptime>=80?"Aguantó, con grietas.":"El lanzamiento se quedó corto."}</h2>
         <p>Uptime estimado ${uptime}% · latencia media ${avg} ms · coste ${money(cost)} · índice ${Math.min(100,score)}/100.</p>
@@ -196,7 +199,7 @@
       const k=btn.dataset.key;flags[k]=!flags[k];btn.classList.toggle("on",flags[k]);btn.setAttribute("aria-pressed",flags[k]);
       log((flags[k]?"Activado":"Desactivado")+": "+btn.querySelector("strong").textContent);
     }));
-    $("start").onclick=()=>{$("intro").classList.add("hidden");$("sim").classList.remove("hidden");stars();render();log("Sala en línea. Configura las capas y avanza la primera hora.");};
+    $("start").onclick=()=>{CloudLab.begin();$("intro").classList.add("hidden");$("sim").classList.remove("hidden");stars();render();log("Sala en línea. Configura las capas y avanza la primera hora.");};
     $("tick").onclick=step;
     $("play").onclick=()=>{if(running)return;running=true;const t=setInterval(()=>{step();if(hour>=24)clearInterval(t);},220)};
     $("reset").onclick=()=>location.reload();

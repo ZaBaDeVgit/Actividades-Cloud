@@ -34,6 +34,8 @@
     .hidden{display:none!important}
     .ghost{position:fixed;z-index:9;padding:8px 10px;background:var(--pink);color:#2a0a16;border-radius:8px;font-weight:800;pointer-events:none}
   </style>
+  <link rel="stylesheet" href="../assets/shared.css">
+  <script src="../assets/progress.js"></script>
 </head>
 <body>
   <main class="wrap">
@@ -48,6 +50,7 @@
     <div class="incident" id="brief"></div>
     <div class="teams" id="teams"></div>
     <div class="log" id="log">Arrastra un equipo y suéltalo sobre el edificio que parpadea.</div>
+    <div class="lab-accessible-controls" role="group" aria-label="Resolver el incidente activo"><label>Equipo de respuesta<select id="response-team"><option value="">Elige un equipo</option></select></label><button class="btn" id="send-team" disabled>Enviar al incidente activo</button></div>
     <section class="report hidden" id="report"></section>
   </main>
   <script>
@@ -90,15 +93,17 @@
     document.querySelectorAll(".team").forEach(t=>{
       t.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",t.dataset.id));
       t.addEventListener("pointerdown",e=>{
+        if(ghost||e.button!==0||current>=buildings.length)return;
         dragId=t.dataset.id;ghost=document.createElement("div");ghost.className="ghost";ghost.textContent=t.querySelector("strong").textContent;document.body.appendChild(ghost);
         const move=ev=>{ghost.style.left=ev.clientX+10+"px";ghost.style.top=ev.clientY+10+"px"};
         const up=ev=>{
           const hit=document.elementFromPoint(ev.clientX,ev.clientY);
           const b=hit&&hit.closest(".b");
           if(b) resolve(b.dataset.id,dragId);
-          ghost.remove();ghost=null;removeEventListener("pointermove",move);removeEventListener("pointerup",up);
+          cleanup();
         };
-        addEventListener("pointermove",move);addEventListener("pointerup",up);
+        const cleanup=()=>{ghost?.remove();ghost=null;dragId=null;removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",cleanup)};
+        addEventListener("pointermove",move);addEventListener("pointerup",up);addEventListener("pointercancel",cleanup);
       });
     });
     city.addEventListener("dragover",e=>e.preventDefault());
@@ -108,15 +113,19 @@
       if(hit) resolve(hit.dataset.id,e.dataTransfer.getData("text/plain"));
     });
     function resolve(buildingId,teamId){
+      if(current>=buildings.length || !teams.some(t=>t.id===teamId))return;
       const b=buildings[order[current]];
       if(buildingId!==b.id){document.getElementById("log").textContent="Ese edificio no es el incidente activo. Mira el que parpadea.";return}
       const ok=teamId===b.need;
+      CloudLab.record(current,ok?1:0);
       if(ok){score++;solved.add(b.id);document.getElementById("log").textContent="Luces on. "+b.why;}
       else document.getElementById("log").textContent="Sigue oscuro. "+b.why;
       current++;
       if(current>=buildings.length) finish(); else brief();
     }
     function finish(){
+      CloudLab.finish();
+      document.getElementById("send-team").disabled=true;
       sky();
       const r=document.getElementById("report");r.classList.remove("hidden");
       r.innerHTML=`<div class="kicker">Amanecer</div><h2>${score} de 6 luces bien recuperadas</h2>
@@ -124,6 +133,14 @@
         <p>Debate: ¿qué incidente aceptaríais comunicar a jugadores y cuál, solo a dirección?</p>
         <button class="btn" onclick="location.reload()">Otra noche</button>`;
     }
+    const teamSelect=document.getElementById('response-team');
+    teams.forEach(t=>teamSelect.add(new Option(t.name,t.id)));
+    teamSelect.onchange=()=>{document.getElementById('send-team').disabled=!teamSelect.value||current>=buildings.length};
+    document.getElementById('send-team').onclick=()=>{
+      if(current>=buildings.length||!teamSelect.value)return;
+      resolve(buildings[order[current]].id,teamSelect.value);
+      teamSelect.value="";document.getElementById('send-team').disabled=true;
+    };
     brief();
   </script>
 </body>
