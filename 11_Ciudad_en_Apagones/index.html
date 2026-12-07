@@ -35,7 +35,7 @@
     .ghost{position:fixed;z-index:9;padding:8px 10px;background:var(--pink);color:#2a0a16;border-radius:8px;font-weight:800;pointer-events:none}
   </style>
   <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
-  <script src="../assets/progress.js?v=20261207-perf1"></script>
+  <script src="../assets/progress.js?v=20261207-shuffle1"></script>
 </head>
 <body class="activity-page">
   <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
@@ -78,6 +78,7 @@
       {id:"wait",name:"Esperar al SaaS",tip:"El proveedor opera la app"},
       {id:"off",name:"Apagar ocioso",tip:"Control de costes"}
     ];
+    CloudLab.shuffle(teams);
     let current=0,score=0,order=[...buildings.keys()].sort(()=>Math.random()-.5);
     const city=document.getElementById("city");
     function sky(){

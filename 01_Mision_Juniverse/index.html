@@ -11,7 +11,7 @@
     @media(max-width:720px){.shell{padding:18px 16px 38px}.hero{grid-template-columns:1fr;gap:18px;padding:30px 0 22px}.scene{min-height:160px}.content,.result{padding:22px 18px}.progress-head{padding:16px 18px 12px}.progress-track{margin:0 18px}.top-meta{font-size:.78rem;text-align:right}.review{grid-template-columns:1fr}.tag{justify-self:start}}
   </style>
   <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
-  <script src="../assets/progress.js?v=20261207-perf1"></script>
+  <script src="../assets/progress.js?v=20261207-shuffle1"></script>
 </head>
 <body class="activity-page">
   <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
@@ -59,6 +59,7 @@
       current += 1; answered = false;
       if(current >= rounds.length){ renderResult(); return; }
       const round = rounds[current];
+      CloudLab.shuffle(round.options);
       progressText.textContent = `Decisión ${current + 1} de ${rounds.length}`;
       progressTrack.setAttribute("aria-valuenow", current);
       progressBar.style.width = `${current / rounds.length * 100}%`;

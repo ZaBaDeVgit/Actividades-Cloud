@@ -37,7 +37,7 @@
     @media(max-width:760px){.floor{min-height:720px}.machine,.rack{transform:scale(.92)}}
   </style>
   <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
-  <script src="../assets/progress.js?v=20261207-perf1"></script>
+  <script src="../assets/progress.js?v=20261207-shuffle1"></script>
 </head>
 <body class="activity-page">
   <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
@@ -81,6 +81,8 @@
       {id:"fog",name:"FOG",need:"Pasarela / 35 ms",x:56,y:72},
       {id:"cloud",name:"CLOUD",need:"Centro / 180 ms",x:80,y:72}
     ];
+    const slots=machines.map(machine=>({x:machine.x,y:machine.y}));
+    CloudLab.shuffle(slots).forEach((pos,i)=>{machines[i].x=pos.x;machines[i].y=pos.y});
     const links={};
     const floor=document.getElementById("floor");
     const svg=document.getElementById("svg");
@@ -184,7 +186,7 @@
     function syncControls(){
       document.querySelectorAll('#accessible-links select').forEach(select=>{select.value=links[select.dataset.machine]||""});
     }
-    document.getElementById('accessible-links').innerHTML=machines.map(m=>`<label>${m.name}<select data-machine="${m.id}" aria-label="Capa para ${m.name}"><option value="">Sin conectar</option>${racks.map(r=>`<option value="${r.id}">${r.name}</option>`).join("")}</select></label>`).join("");
+    document.getElementById('accessible-links').innerHTML=machines.map(m=>`<label>${m.name}<select data-machine="${m.id}" aria-label="Capa para ${m.name}"><option value="">Sin conectar</option>${CloudLab.shuffle([...racks]).map(r=>`<option value="${r.id}">${r.name}</option>`).join("")}</select></label>`).join("");
     document.querySelectorAll('#accessible-links select').forEach(select=>select.addEventListener('change',()=>{
       if(select.value)links[select.dataset.machine]=select.value;else delete links[select.dataset.machine];
       document.getElementById(select.dataset.machine).classList.remove('ok','bad');draw();
