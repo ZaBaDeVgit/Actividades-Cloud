@@ -38,6 +38,8 @@
     .tags span{background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 9px;font-size:.78rem}
     @media(max-width:800px){.studio{grid-template-columns:1fr}.plan{min-height:680px}}
   </style>
+  <link rel="stylesheet" href="../assets/shared.css">
+  <script src="../assets/progress.js"></script>
 </head>
 <body>
   <main class="wrap">
@@ -50,6 +52,7 @@
       <aside class="palette" id="palette"></aside>
       <section class="plan" id="plan"></section>
     </div>
+    <div class="lab-accessible-controls" id="accessible-rooms" role="group" aria-label="Asignar servicios a las salas"></div>
     <div class="actions"><button class="btn" id="check">Revisar plano</button><button class="btn btn-alt" id="reset">Vaciar salas</button></div>
     <section class="report hidden" id="report"></section>
   </main>
@@ -81,6 +84,7 @@
       });
     }
     function roomsDraw(){
+      syncRoomControls();
       plan.innerHTML=rooms.map(r=>`<article class="room" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%"><h3>${r.name}</h3><p>${r.need}</p><div class="drop" data-room="${r.id}">${placed[r.id]?services.find(s=>s.id===placed[r.id]).name:"Suelta un servicio"}</div></article>`).join("");
       plan.querySelectorAll(".drop").forEach(z=>{
         z.addEventListener("dragover",e=>{e.preventDefault();z.style.background="#145064"});
@@ -90,6 +94,7 @@
     }
     let ghost=null,dragId=null;
     function startPointerDrag(e,id){
+      if(ghost||e.button!==0)return;
       dragId=id;ghost=document.createElement("div");ghost.className="ghost";ghost.textContent=services.find(s=>s.id===id).name;
       document.body.appendChild(ghost);moveGhost(e);
       const move=ev=>{moveGhost(ev)};
@@ -97,18 +102,18 @@
         const el=document.elementFromPoint(ev.clientX,ev.clientY);
         const drop=el&&el.closest(".drop");
         if(drop)assign(drop.dataset.room,dragId);
-        ghost.remove();ghost=null;dragId=null;
-        removeEventListener("pointermove",move);removeEventListener("pointerup",up);
+        cleanup();
       };
-      addEventListener("pointermove",move);addEventListener("pointerup",up);
+      const cleanup=()=>{ghost?.remove();ghost=null;dragId=null;removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",cleanup)};
+      addEventListener("pointermove",move);addEventListener("pointerup",up);addEventListener("pointercancel",cleanup);
     }
     function moveGhost(e){if(!ghost)return;ghost.style.left=e.clientX+8+"px";ghost.style.top=e.clientY+8+"px"}
     function assign(room,id){
-      if(!id)return;
+      if(!rooms.some(r=>r.id===room)||!services.some(s=>s.id===id))return;
       Object.keys(placed).forEach(k=>{if(placed[k]===id)delete placed[k]});
       placed[room]=id;chips();roomsDraw();
     }
-    document.getElementById("reset").onclick=()=>{Object.keys(placed).forEach(k=>delete placed[k]);document.getElementById("report").classList.add("hidden");chips();roomsDraw()};
+    document.getElementById("reset").onclick=()=>{CloudLab.begin();Object.keys(placed).forEach(k=>delete placed[k]);document.getElementById("report").classList.add("hidden");chips();roomsDraw()};
     document.getElementById("check").onclick=()=>{
       let n=0;
       rooms.forEach(r=>{
@@ -117,11 +122,19 @@
         if(ok)n++;
         z.classList.toggle("good",ok);z.classList.toggle("bad",!!placed[r.id]&&!ok);z.classList.toggle("filled",!!placed[r.id]);
       });
+      if(rooms.every(r=>placed[r.id])) CloudLab.finish({correct:n,total:rooms.length,signature:JSON.stringify(rooms.map(r=>placed[r.id]))});
       const report=document.getElementById("report");report.classList.remove("hidden");
       report.innerHTML=`<div class="kicker">Acta de arquitectura</div><h2>${n} de 6 salas bien equipadas</h2>
         <p>${rooms.map(r=>`${r.name}: ${placed[r.id]?services.find(s=>s.id===placed[r.id]).name:"vacía"} ${placed[r.id]===r.accept?"✓":"(mejor: "+services.find(s=>s.id===r.accept).name+")"}`).join("<br>")}</p>
         <p>Híbrida no es “un poco de todo sin criterio”: es reservar control para lo sensible y elasticidad para lo que oscila. Backup no es el mismo disco donde se trabaja.</p>`;
     };
+    function syncRoomControls(){
+      document.querySelectorAll('#accessible-rooms select').forEach(s=>{s.value=placed[s.dataset.room]||""});
+    }
+    document.getElementById('accessible-rooms').innerHTML=rooms.map(r=>`<label>${r.name}<select data-room="${r.id}" aria-label="Servicio para ${r.name}"><option value="">Sin asignar</option>${services.map(s=>`<option value="${s.id}">${s.name}</option>`).join("")}</select></label>`).join("");
+    document.querySelectorAll('#accessible-rooms select').forEach(s=>s.addEventListener('change',()=>{
+      if(s.value)assign(s.dataset.room,s.value);else{delete placed[s.dataset.room];chips();roomsDraw()}
+    }));
     chips();roomsDraw();
   </script>
 </body>

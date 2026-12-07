@@ -40,6 +40,8 @@
     .hidden{display:none!important}
     @media(max-width:700px){.cards,.layers{grid-template-columns:1fr 1fr}.stop{font-size:.65rem;width:70px}}
   </style>
+  <link rel="stylesheet" href="../assets/shared.css">
+  <script src="../assets/progress.js"></script>
 </head>
 <body>
   <main class="wrap">
@@ -61,11 +63,12 @@
     <div class="layers" id="layers"></div>
     <button class="btn" id="play">Reproducir viaje</button>
     <button class="btn btn-alt" id="next" disabled>Siguiente señal</button>
+    <p class="hint">El primer viaje de cada señal cuenta para tus estadísticas. Después puedes repetirlo para experimentar; usa «Repetir los cuatro viajes» al terminar para registrar un nuevo intento.</p>
     <p class="msg" id="msg">Elige una señal y una capa para empezar.</p>
     <section class="report hidden" id="report"></section>
   </main>
   <script>
-    const layers=[{id:"mist",name:"Mist",ms:8,x:12},{id:"edge",name:"Edge",ms:22,x:36},{id:"fog",name:"Fog",ms:55,x:60},{id:"cloud",name:"Cloud",ms:190,x:84}];
+    const layers=[{id:"mist",name:"Mist",ms:8,x:12},{id:"edge",name:"Edge",ms:12,x:36},{id:"fog",name:"Fog",ms:55,x:60},{id:"cloud",name:"Cloud",ms:190,x:84}];
     const signals=[
       {id:"ar",name:"Gesto AR",need:"Respuesta < 20 ms",best:"edge",limit:20,story:"La mano se mueve en la demo. Si el paquete cruza el océano, la escena llega tarde."},
       {id:"temp",name:"Umbral de frío",need:"Decidir aunque no haya red",best:"mist",limit:15,story:"El sensor de la cámara frigorífica puede apitar solo. No espera a Madrid."},
@@ -82,6 +85,7 @@
     }
     function play(){
       if(busy)return;busy=true;
+      document.getElementById("play").disabled=true;document.getElementById("next").disabled=true;
       const s=signals[sig], L=layers.find(l=>l.id===layer);
       const pkt=document.getElementById("pkt");const timer=document.getElementById("timer");
       pkt.className="pkt";pkt.style.left="8%";
@@ -94,26 +98,28 @@
         if(t<1) requestAnimationFrame(frame);
         else {
           const ok=layer===s.best;
+          if(!done.includes(sig)) CloudLab.record(sig,ok&&L.ms<=s.limit?1:0);
           const late=L.ms>s.limit;
           pkt.classList.add(ok&&!late?"ok":"late");
-          const text=ok?`Llegó en ${L.ms} ms. Encaja con «${s.need}».`:late?`Tarde: ${L.ms} ms para un límite de ${s.limit} ms. ${s.story}`:`Rápido, pero incompleto: esta señal necesita ${s.best.toUpperCase()}. ${s.story}`;
+          const text=ok&&!late?`Llegó en ${L.ms} ms. Encaja con «${s.need}».`:late?`Tarde: ${L.ms} ms para un límite de ${s.limit} ms. ${s.story}`:`Rápido, pero incompleto: esta señal necesita ${s.best.toUpperCase()}. ${s.story}`;
           document.getElementById("msg").textContent=text;
           if(!done.includes(sig)) done.push(sig);
           document.getElementById("next").disabled=done.length===signals.length;
-          busy=false;
+          busy=false;document.getElementById("play").disabled=false;
           if(done.length===signals.length) finish();
         }
       }
       requestAnimationFrame(frame);
     }
     function finish(){
+      CloudLab.finish();
       const report=document.getElementById("report");report.classList.remove("hidden");
       report.innerHTML=`<div class="kicker">Bitácora de viajes</div><h2>Cuatro señales, cuatro distancias.</h2>
         <p>Mist piensa en el propio aparato. Edge, al lado. Fog, en la nave. Cloud, en el histórico. La nube no es lenta “por ser nube”: es lejana cuando el gesto no puede esperar.</p>
-        <p>Extensión: dibujad qué viaja en bruto y qué viaja como resumen si se corta internet en el evento de lanzamiento.</p>`;
+        <button class="btn" onclick="location.reload()">Repetir los cuatro viajes</button><p>Extensión: dibujad qué viaja en bruto y qué viaja como resumen si se corta internet en el evento de lanzamiento.</p>`;
     }
     document.getElementById("play").onclick=play;
-    document.getElementById("next").onclick=()=>{const nxt=signals.findIndex((_,i)=>!done.includes(i));if(nxt>=0){sig=nxt;paint();document.getElementById("msg").textContent=signals[sig].story}};
+    document.getElementById("next").onclick=()=>{if(busy)return;const nxt=signals.findIndex((_,i)=>!done.includes(i));if(nxt>=0){sig=nxt;paint();document.getElementById("msg").textContent=signals[sig].story}};
     paint();
   </script>
 </body>

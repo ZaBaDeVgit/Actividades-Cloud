@@ -2,7 +2,7 @@
 
 Doce actividades web autónomas para 1.º DAW, basadas en la unidad de Computación en la nube, el caso de Juniverse Studio y la presentación de Arquitecturas Cloud y Descentralizadas.
 
-Abre `index.html` de esta carpeta para ver el índice, o entra en cada actividad por separado.
+Abre `index.html` para entrar en **CloudLab**, el menú de actividades, o consulta `estadisticas.html` para ver tu progreso. Todas las actividades incluyen accesos al menú principal y a las estadísticas.
 
 ## Actividades
 
@@ -21,7 +21,63 @@ Abre `index.html` de esta carpeta para ver el índice, o entra en cada actividad
 | `11_Ciudad_en_Apagones` | Restaura edificios con equipos de escala, backup, identidad, borde o espera a SaaS. | Tablero nocturno de incidentes | 15–20 min |
 | `12_Curva_de_Demanda` | Pinta capacidad por tramos sobre un pico de jugadores y compara desperdicio y cortes. | Gráfico vivo de elasticidad | 20–25 min |
 
-Todas las actividades se ejecutan sin instalación, cuentas, dependencias ni conexión externa. Cada carpeta tiene su propia página `index.html` y una guía breve; se puede abrir directamente en el navegador.
+Todas las actividades se ejecutan sin instalación, cuentas, dependencias de ejecución ni conexión externa. Cada carpeta tiene su propia página `index.html` y una guía breve. Los estilos, la navegación y el registro de progreso comunes están en `assets/`: conserva esa carpeta y la estructura del proyecto al distribuirlo.
+
+## Navegación, diseño y accesibilidad
+
+- Menú con tarjetas, duración, estado de cada actividad y filtros de pendientes/completadas.
+- Tarjeta **Mi progreso y estadísticas**, disponible también desde la navegación de todas las pantallas.
+- Botones para volver al menú y continuar a la siguiente actividad.
+- Diseño adaptable a móvil, foco visible, enlaces para saltar al contenido y respeto a la preferencia de movimiento reducido.
+- Selectores alternativos al arrastre en Cableado de planta y Plano de arquitectura; selector y botón para resolver el incidente activo en Ciudad en apagones.
+- Plano de salas adaptable y cableado con desplazamiento horizontal para no comprimir los diagramas.
+
+## Cómo se guarda y calcula el progreso
+
+Los datos se guardan **solo en el navegador**, mediante `localStorage` (clave `cloud-lab.progress.v1`). No hay cuentas, analítica, cookies de seguimiento ni envío de respuestas. Se conservan hasta **300 intentos**; al superar el límite, se descartan los más antiguos. Al borrar los datos del navegador también se pierde el progreso.
+
+- **Completadas:** actividades distintas con al menos un intento terminado, independientemente de la nota.
+- **Intentos:** comienzos o resultados registrados, incluidos los intentos sin terminar. Abrir una página, por sí solo, no suma un intento.
+- **Aciertos y errores:** respuestas de ejercicios corregibles, incluidos intentos parciales. La matriz cuenta sus 24 celdas, no solo sus 8 filas.
+- **Mejor resultado:** porcentaje más alto de los intentos terminados de cada ejercicio corregible.
+- **Costes:** registra los tres escenarios y su finalización, sin inventar una nota para las justificaciones abiertas. No se guardan los textos escritos.
+- **Torre de control:** registra el índice de la simulación, separado del porcentaje de acierto.
+- **Curva de demanda:** registra el cumplimiento de dos objetivos (cortes < 40 y desperdicio < 350); se muestra aparte de los aciertos.
+- **Cableado y plano:** solo se completan al validar todas las asignaciones. Validar la misma configuración repetidamente no duplica el intento; cambiarla y validarla sí registra otro resultado.
+- **Viaje del paquete:** cuenta el primer viaje de cada señal; se puede repetir para experimentar sin alterar la nota. El botón final permite iniciar otro intento completo.
+
+Las estadísticas incluyen historial reciente y borrado con confirmación. Si el almacenamiento está bloqueado o lleno, la actividad sigue funcionando con datos temporales y muestra un aviso. El progreso se conserva, pero **no se restaura el punto exacto** de una actividad al salir: al volver, puedes iniciarla de nuevo.
+
+### Uso local recomendado
+
+Para compartir el progreso de forma fiable entre todas las páginas, utiliza GitHub Pages o un servidor estático local (los permisos de `file://` varían entre navegadores):
+
+```sh
+python -m http.server 3000
+```
+
+Abre `http://localhost:3000`. No se necesita compilación ni conexión a internet. Usa siempre el mismo navegador y dirección para acceder al mismo almacenamiento.
+
+## Pruebas de desarrollo
+
+Con Node.js 18 o posterior, sin instalar paquetes:
+
+```sh
+node --test tests/progress.test.cjs
+```
+
+Comprueba persistencia, puntuación, resultados parciales, deduplicación, reinicio, almacenamiento bloqueado o corrupto, límite de historial, enlaces locales y sintaxis de las actividades.
+
+Para ejecutar además el recorrido completo de las 12 actividades en Chromium (Playwright es una dependencia **solo de pruebas**):
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+# Con el servidor local en marcha en otra terminal:
+node tests/browser.cjs
+```
+
+El test usa `http://localhost:3000/` por defecto; acepta `BASE_URL` y, opcionalmente, `CHROMIUM_EXECUTABLE`. Comprueba los 85 aciertos posibles, las simulaciones, validaciones vacías, resultados duplicados, filtros, confirmación de borrado y vistas móviles. Las capturas se generan en `.cache/browser/` y no se versionan.
 
 ## Publicar todo el proyecto en GitHub Pages
 
