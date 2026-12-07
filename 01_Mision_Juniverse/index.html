@@ -10,6 +10,8 @@
     *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Aptos", "Segoe UI", sans-serif}button{font:inherit}.shell{max-width:1120px;margin:auto;padding:26px 30px 60px}.topbar{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:18px}.brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:.02em}.mark{width:38px;height:38px;border-radius:12px;background:var(--green);display:grid;place-items:center;color:var(--lime);font-weight:900}.top-meta{color:var(--muted);font-size:.9rem}.hero{padding:42px 0 28px;display:grid;grid-template-columns:1.15fr .85fr;gap:38px;align-items:center}.eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:.75rem;font-weight:800;color:var(--green)}h1{font-size:clamp(2.2rem,5vw,4rem);line-height:1.02;max-width:620px;margin:12px 0 18px;letter-spacing:0}p{margin:0 0 14px}.lead{font-size:1.13rem;color:#486064;max-width:650px}.scene{position:relative;min-height:220px;border-radius:18px;background:#d9e9df;overflow:hidden;padding:24px;display:flex;align-items:end}.scene:before{content:"";position:absolute;inset:0;background:linear-gradient(145deg,transparent 50%,#b5d4cb 50%);clip-path:polygon(0 100%,100% 10%,100% 100%)}.scene:after{content:"";position:absolute;width:135px;height:135px;border:2px solid #34796c;border-radius:22px;right:16%;top:21%;transform:rotate(30deg);box-shadow:14px 14px 0 -2px #d9e9df,14px 14px 0 0 #34796c,28px 28px 0 -2px #d9e9df,28px 28px 0 0 #34796c}.scene-label{position:relative;z-index:1;font-size:.82rem;font-weight:750;color:#285d54;background:#f4f6f1d9;padding:7px 10px;border-radius:7px}.metrics{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.metric{border:1px solid var(--line);padding:8px 12px;border-radius:8px;font-size:.85rem;color:var(--muted)}.metric strong{color:var(--ink)}.play-area{background:var(--white);border:1px solid var(--line);border-radius:14px;overflow:hidden}.progress-head{display:flex;justify-content:space-between;align-items:center;padding:19px 24px 12px}.progress-track{height:6px;background:#e8eeea;margin:0 24px;border-radius:8px;overflow:hidden}.progress-bar{height:100%;width:0;background:var(--green);transition:width .3s ease}.content{padding:28px 30px 30px;max-width:850px}.round-label{color:var(--green);font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;font-weight:800}.content h2{font-size:1.55rem;line-height:1.2;margin:8px 0 10px}.scenario{color:#536b6e;max-width:760px}.choices{display:grid;gap:10px;margin-top:22px}.choice{width:100%;text-align:left;background:#fbfcfa;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .15s,background .15s}.choice:hover:not(:disabled){border-color:var(--green);transform:translateY(-1px);background:#f3f8f3}.choice:focus-visible,button:focus-visible{outline:3px solid #e8ad42;outline-offset:3px}.choice:disabled{cursor:default}.choice.correct{border-color:var(--green);background:#e8f4ec}.choice.incorrect{border-color:var(--coral);background:#fff0eb}.feedback{margin-top:16px;padding:14px 16px;border-radius:9px;background:#f0f4f1;border-left:4px solid var(--blue);color:#354e51}.feedback strong{display:block;margin-bottom:3px}.actions{display:flex;justify-content:flex-end;margin-top:18px}.primary,.secondary{border:0;border-radius:8px;padding:11px 17px;font-weight:750;cursor:pointer}.primary{background:var(--green);color:white}.primary:hover{background:#105748}.secondary{background:transparent;color:var(--green);border:1px solid var(--line)}.result{padding:28px 30px}.result-score{display:flex;align-items:center;gap:18px;margin:16px 0 24px}.score-disc{width:84px;height:84px;display:grid;place-items:center;border-radius:50%;background:var(--lime);font-weight:900;font-size:1.35rem}.review{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:1fr auto;gap:12px}.review p{margin:4px 0 0;color:var(--muted);font-size:.92rem}.tag{align-self:start;border-radius:6px;background:#eff3ef;padding:4px 8px;font-size:.78rem}.debate{margin-top:20px;padding:17px;background:#edf3f0;border-radius:9px}.debate h3{margin:0 0 6px;font-size:1rem}.hidden{display:none!important}.footer{padding-top:17px;color:var(--muted);font-size:.82rem;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
     @media(max-width:720px){.shell{padding:18px 16px 38px}.hero{grid-template-columns:1fr;gap:18px;padding:30px 0 22px}.scene{min-height:160px}.content,.result{padding:22px 18px}.progress-head{padding:16px 18px 12px}.progress-track{margin:0 18px}.top-meta{font-size:.78rem;text-align:right}.review{grid-template-columns:1fr}.tag{justify-self:start}}
   </style>
+  <link rel="stylesheet" href="../assets/shared.css">
+  <script src="../assets/progress.js"></script>
 </head>
 <body>
   <main class="shell">
@@ -45,6 +47,7 @@
     const scoreText = document.querySelector("#scoreText");
     const progressTrack = document.querySelector(".progress-track");
     function renderRound(){
+      if(current === -1) CloudLab.begin();
       current += 1; answered = false;
       if(current >= rounds.length){ renderResult(); return; }
       const round = rounds[current];
@@ -61,6 +64,7 @@
       const selected = round.options[index];
       const buttons = [...questionArea.querySelectorAll(".choice")];
       buttons.forEach((button,i)=>{button.disabled=true;if(round.options[i].correct)button.classList.add("correct");else if(i===index)button.classList.add("incorrect");});
+      CloudLab.record(current, selected.correct ? 1 : 0);
       if(selected.correct) score += 1;
       history.push({title:round.title,correct:selected.correct,explanation:selected.feedback});
       scoreText.textContent = `Puntuación: ${score}`;
@@ -71,6 +75,7 @@
       questionArea.querySelector("#nextButton").addEventListener("click",renderRound,{once:true});
     }
     function renderResult(){
+      CloudLab.finish();
       questionArea.classList.add("hidden"); resultArea.classList.remove("hidden");
       progressText.textContent = "Misión completada"; progressTrack.setAttribute("aria-valuenow",rounds.length); progressBar.style.width="100%";
       const percentage=Math.round(score/rounds.length*100);

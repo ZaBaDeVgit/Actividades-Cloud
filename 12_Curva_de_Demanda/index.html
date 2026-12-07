@@ -35,6 +35,8 @@
     .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
     @media(max-width:700px){.blocks,.stats{grid-template-columns:1fr 1fr}}
   </style>
+  <link rel="stylesheet" href="../assets/shared.css">
+  <script src="../assets/progress.js"></script>
 </head>
 <body>
   <main class="wrap">
@@ -104,7 +106,7 @@
     }
     const blocks=document.getElementById("blocks");
     function sliders(){
-      blocks.innerHTML=labels.map((l,i)=>`<div class="blk"><label><span>${l}</span><output>${cap[i]}</output></label><input type="range" min="5" max="110" step="5" value="${cap[i]}" data-i="${i}"></div>`).join("");
+      blocks.innerHTML=labels.map((l,i)=>`<div class="blk"><label for="capacity-${i}"><span>${l}</span><output>${cap[i]}</output></label><input id="capacity-${i}" type="range" min="5" max="110" step="5" value="${cap[i]}" data-i="${i}"></div>`).join("");
       blocks.querySelectorAll("input").forEach(inp=>inp.oninput=()=>{cap[+inp.dataset.i]=+inp.value;inp.previousElementSibling.querySelector("output").textContent=inp.value;draw()});
     }
     document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
@@ -116,6 +118,7 @@
     document.getElementById("lock").onclick=()=>{
       const f=+document.getElementById("failN").textContent,w=+document.getElementById("wasteN").textContent;
       const r=document.getElementById("report");r.classList.remove("hidden");
+      CloudLab.finish({kind:"simulation",metric:((f<40?1:0)+(w<350?1:0))*50,signature:JSON.stringify(cap)});
       const verdict=f<40&&w<350?"Buena elasticidad: cubres el lanzamiento sin pagar el máximo las 24 h.":f>=40?"Hay cortes en el pico. Sube el bloque 16–20 o activa autoescalado solo ahí.":"Cubre, pero el aire sale caro. Baja madrugada y media mañana.";
       r.innerHTML=`<div class="kicker">Informe financiero</div><h2>${verdict}</h2>
         <p>Comprar el máximo todo el año es el error que la nube intenta evitar. Reservar de más “por si acaso” también tiene precio. Un híbrido operativo: base estable + pico elástico + apagado al cerrar.</p>

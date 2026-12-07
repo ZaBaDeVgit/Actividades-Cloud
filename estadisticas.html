@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#23684d">
+  <title>Mi progreso · CloudLab</title>
+  <link rel="stylesheet" href="assets/shared.css">
+  <link rel="stylesheet" href="assets/portal.css">
+  <script src="assets/progress.js" defer></script>
+  <script src="assets/portal.js" defer></script>
+</head>
+<body data-page="stats">
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <nav class="lab-nav" aria-label="Navegación principal"><div class="lab-nav-inner"><a class="lab-brand" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9 6 6 0 0 1 11 3 3 3 0 0 1-1 6H7Z"/></svg><span>CLOUD<span class="brand-light">LAB</span></span></a><span class="lab-nav-context">Cada intento cuenta.</span><div class="lab-nav-links"><a href="index.html"><span data-icon="back"></span> Menú principal</a><a href="estadisticas.html" aria-current="page">Mi progreso</a></div></div></nav>
+  <main class="portal" id="main">
+    <header class="stats-hero"><span class="hero-badge">TU CUADERNO DE APRENDIZAJE</span><h1>Pequeños retos.<br><em>Grandes avances.</em></h1><p class="hero-lead">Aquí se reúne lo que has practicado. Descubre tus puntos fuertes y encuentra tu siguiente paso.</p></header>
+    <div id="storage-warning"></div>
+    <section class="overview" id="overview" aria-label="Estadísticas generales"></section>
+    <div class="stats-layout"><section class="stats-panel" aria-labelledby="detail-title"><h2 id="detail-title">Actividad a actividad</h2><p>Mejor resultado en ejercicios corregibles. Los ejercicios abiertos y las simulaciones se muestran por separado.</p><div id="activity-results"></div></section><aside><section class="stats-panel" aria-labelledby="journey-title"><h2 id="journey-title">Tu recorrido</h2><div id="journey-progress"></div><div id="recommendation"></div></section><section class="stats-panel" style="margin-top:20px" aria-labelledby="history-title"><h2 id="history-title">Últimos intentos</h2><p>Los 8 más recientes, incluidos los que dejaste sin terminar.</p><ul class="history-list" id="history"></ul></section></aside></div>
+    <p class="privacy-note"><span data-icon="check"></span> Solo en este navegador. Sin cuentas ni envío de datos. Se conservan los últimos 300 intentos.</p>
+    <section class="data-tools"><div><strong>Tú controlas tus datos</strong><p>Los aciertos incluyen respuestas de intentos terminados y sin terminar. No incluyen simulaciones ni ejercicios abiertos.</p><p>El laboratorio de costes registra finalización; Torre de control, su índice; Curva de demanda, sus objetivos cumplidos.</p></div><button class="danger-button" id="reset-progress" type="button">Borrar mi progreso</button></section>
+    <noscript><p>Activa JavaScript para consultar tus estadísticas guardadas en este navegador.</p></noscript>
+    <footer class="portal-footer"><span><span class="footer-brand">CLOUDLAB</span> · Tu progreso, a tu ritmo</span><a class="result-link" href="index.html">Volver a las actividades →</a></footer>
+  </main>
+  <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description"><h2 id="reset-title">¿Empezamos de cero?</h2><p id="reset-description">Se borrarán los resultados y el historial de este navegador. Esta acción no se puede deshacer.</p><form method="dialog" class="hero-actions"><button class="lab-button lab-button-light" value="cancel" autofocus>Cancelar</button><button class="danger-button" value="confirm">Sí, borrar progreso</button></form></dialog>
+</body>
+</html>
