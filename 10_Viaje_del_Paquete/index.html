@@ -41,7 +41,7 @@
     @media(max-width:700px){.cards,.layers{grid-template-columns:1fr 1fr}.stop{font-size:.65rem;width:70px}}
   </style>
   <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
-  <script src="../assets/progress.js?v=20261207-perf1"></script>
+  <script src="../assets/progress.js?v=20261207-shuffle1"></script>
 </head>
 <body class="activity-page">
   <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
@@ -77,12 +77,14 @@
   </main>
   <script>
     const layers=[{id:"mist",name:"Mist",ms:8,x:12},{id:"edge",name:"Edge",ms:12,x:36},{id:"fog",name:"Fog",ms:55,x:60},{id:"cloud",name:"Cloud",ms:190,x:84}];
+    CloudLab.shuffle(layers);
     const signals=[
       {id:"ar",name:"Gesto AR",need:"Respuesta < 20 ms",best:"edge",limit:20,story:"La mano se mueve en la demo. Si el paquete cruza el océano, la escena llega tarde."},
       {id:"temp",name:"Umbral de frío",need:"Decidir aunque no haya red",best:"mist",limit:15,story:"El sensor de la cámara frigorífica puede apitar solo. No espera a Madrid."},
       {id:"plant",name:"Ocho líneas a la vez",need:"Agregar la nave",best:"fog",limit:80,story:"Una pasarela ve todas las líneas. El sensor aislado no coordina la planta."},
       {id:"year",name:"Histórico energético",need:"Años de datos de todas las sedes",best:"cloud",limit:500,story:"Aquí el milisegundo no manda: manda el volumen y el modelo."}
     ];
+    CloudLab.shuffle(signals);
     let sig=0,layer="edge",done=[],busy=false;
     const stops=[...document.querySelectorAll(".stop")];
     const signalList=document.getElementById('signals'),layerList=document.getElementById('layers');

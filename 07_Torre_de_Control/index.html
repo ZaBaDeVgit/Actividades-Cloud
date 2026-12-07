@@ -61,7 +61,7 @@
     @media(max-width:820px){.grid{grid-template-columns:1fr}.sky{height:220px}.gauges{grid-template-columns:repeat(2,1fr)}}
   </style>
   <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
-  <script src="../assets/progress.js?v=20261207-perf1"></script>
+  <script src="../assets/progress.js?v=20261207-shuffle1"></script>
 </head>
 <body class="activity-page">
   <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
@@ -121,6 +121,8 @@
     const demand = [12,10,8,7,7,9,14,22,28,30,32,35,38,40,42,48,70,95,110,102,80,50,32,20];
     const events = {3:"Mantenimiento rutinario en EU.",11:"Tráiler viral: sube el tráfico de la web.",17:"¡Lanzamiento! Cola de jugadores en EU.",18:"Pico máximo. Si no hay borde, la latencia se dispara.",19:"Microcorte de 20 min en Madrid.",21:"La cola baja. Apagar capacidad ociosa ahorra."};
     const flags = {scale:false,cdn:false,region:false,cap:false};
+    const toggleBox=document.querySelector(".toggles");
+    CloudLab.shuffle([...toggleBox.children]).forEach(button=>toggleBox.appendChild(button));
     let hour = 0, cost = 0, drops = 0, latSum = 0, samples = 0, history = [], running = false;
     const BUDGET = 4200, BASE = 40;
     const $ = (id) => document.getElementById(id);

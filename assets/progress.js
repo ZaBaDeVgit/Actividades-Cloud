@@ -106,6 +106,14 @@
     summaries.set(id, result);
     return result;
   }
+  // Fisher–Yates: reorder a list in place so answer positions never follow a fixed sequence.
+  function shuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
   // Coalesce fast input/pointer events into at most one update per display frame.
   function frameTask(callback) {
     let frame = null, args;
@@ -126,7 +134,7 @@
       if (document.hidden) svg.pauseAnimations?.(); else svg.unpauseAnimations?.();
     });
   });
-  window.CloudLab = {catalog, icon, begin, record, finish, totals, reset, summary, flush, frameTask, get attempts() { return state.attempts; }, get available() { return available; }};
+  window.CloudLab = {catalog, icon, shuffle, begin, record, finish, totals, reset, summary, flush, frameTask, get attempts() { return state.attempts; }, get available() { return available; }};
   document.addEventListener('DOMContentLoaded', () => {
     if (!activity) return;
     document.body.classList.add('activity-page');

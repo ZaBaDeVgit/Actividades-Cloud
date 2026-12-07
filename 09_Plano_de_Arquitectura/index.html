@@ -39,7 +39,7 @@
     @media(max-width:800px){.studio{grid-template-columns:1fr}.plan{min-height:680px}}
   </style>
   <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
-  <script src="../assets/progress.js?v=20261207-perf1"></script>
+  <script src="../assets/progress.js?v=20261207-shuffle1"></script>
 </head>
 <body class="activity-page">
   <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
@@ -73,6 +73,7 @@
       {id:"saas",name:"Chat y documentos online",kind:"SaaS"},
       {id:"backup",name:"Backup con restauración",kind:"Copia, no solo disco"}
     ];
+    CloudLab.shuffle(services);
     const rooms=[
       {id:"art",name:"Sala de arte",need:"Renders 3D que se triplican dos semanas al trimestre.",accept:"gpu",x:4,y:6,w:46,h:28},
       {id:"hr",name:"Administración",need:"Nóminas y contratos: no salen del perímetro interno.",accept:"private",x:52,y:6,w:44,h:28},
