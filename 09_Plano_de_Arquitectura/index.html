@@ -38,11 +38,19 @@
     .tags span{background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 9px;font-size:.78rem}
     @media(max-width:800px){.studio{grid-template-columns:1fr}.plan{min-height:680px}}
   </style>
-  <link rel="stylesheet" href="../assets/shared.css">
-  <script src="../assets/progress.js"></script>
+  <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
+  <script src="../assets/progress.js?v=20261207-perf1"></script>
 </head>
-<body>
-  <main class="wrap">
+<body class="activity-page">
+  <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
+  <nav class="lab-nav" aria-label="Navegación principal">
+    <div class="lab-nav-inner">
+      <a class="lab-brand" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9 6 6 0 0 1 11 3 3 3 0 0 1-1 6H7Z"/></svg><span>CLOUD<span class="brand-light">LAB</span></span></a>
+      <span class="lab-nav-context">Actividad 09 <span>/ 12</span></span>
+      <div class="lab-nav-links"><a href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M19 12H5m5-5-5 5 5 5"/></svg><span>Menú principal</span></a><a href="../estadisticas.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 3v17h17M8 15v-4m5 4V7m5 8V4"/></svg><span>Estadísticas</span></a></div>
+    </div>
+  </nav>
+  <main id="activity-content" class="wrap">
     <header class="bar"><b>PLANO DE ARQUITECTURA</b><span>Mesa de diseño · 15–20 min</span></header>
     <p class="kicker">Arrastra servicios a las salas</p>
     <h1>Amuebla Juniverse sin mezclar control y pico.</h1>
@@ -97,17 +105,17 @@
       if(ghost||e.button!==0)return;
       dragId=id;ghost=document.createElement("div");ghost.className="ghost";ghost.textContent=services.find(s=>s.id===id).name;
       document.body.appendChild(ghost);moveGhost(e);
-      const move=ev=>{moveGhost(ev)};
+      const move=CloudLab.frameTask(ev=>{moveGhost(ev)});
       const up=ev=>{
         const el=document.elementFromPoint(ev.clientX,ev.clientY);
         const drop=el&&el.closest(".drop");
         if(drop)assign(drop.dataset.room,dragId);
         cleanup();
       };
-      const cleanup=()=>{ghost?.remove();ghost=null;dragId=null;removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",cleanup)};
+      const cleanup=()=>{move.cancel();ghost?.remove();ghost=null;dragId=null;removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",cleanup)};
       addEventListener("pointermove",move);addEventListener("pointerup",up);addEventListener("pointercancel",cleanup);
     }
-    function moveGhost(e){if(!ghost)return;ghost.style.left=e.clientX+8+"px";ghost.style.top=e.clientY+8+"px"}
+    function moveGhost(e){if(!ghost)return;ghost.style.transform=`translate3d(${e.clientX+8}px,${e.clientY+8}px,0)`}
     function assign(room,id){
       if(!rooms.some(r=>r.id===room)||!services.some(s=>s.id===id))return;
       Object.keys(placed).forEach(k=>{if(placed[k]===id)delete placed[k]});

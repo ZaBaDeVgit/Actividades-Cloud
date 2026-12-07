@@ -17,7 +17,7 @@
     .lead{color:var(--muted);max-width:760px}
     .hero{padding:28px 0 18px}
     .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
-    .card{background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:14px;padding:16px 18px;backdrop-filter:blur(8px)}
+    .card{background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:14px;padding:16px 18px;}
     .sky{height:280px;position:relative;overflow:hidden;background:linear-gradient(#081821,#102a38 60%,#163445)}
     .sky:after{content:"";position:absolute;inset:auto 0 0;height:46px;background:linear-gradient(transparent,#07141c)}
     .star{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;opacity:.55}
@@ -60,11 +60,19 @@
     .footer{margin-top:14px;color:var(--muted);font-size:.8rem;display:flex;justify-content:space-between}
     @media(max-width:820px){.grid{grid-template-columns:1fr}.sky{height:220px}.gauges{grid-template-columns:repeat(2,1fr)}}
   </style>
-  <link rel="stylesheet" href="../assets/shared.css">
-  <script src="../assets/progress.js"></script>
+  <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
+  <script src="../assets/progress.js?v=20261207-perf1"></script>
 </head>
-<body>
-  <main class="wrap">
+<body class="activity-page">
+  <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
+  <nav class="lab-nav" aria-label="Navegación principal">
+    <div class="lab-nav-inner">
+      <a class="lab-brand" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9 6 6 0 0 1 11 3 3 3 0 0 1-1 6H7Z"/></svg><span>CLOUD<span class="brand-light">LAB</span></span></a>
+      <span class="lab-nav-context">Actividad 07 <span>/ 12</span></span>
+      <div class="lab-nav-links"><a href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M19 12H5m5-5-5 5 5 5"/></svg><span>Menú principal</span></a><a href="../estadisticas.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 3v17h17M8 15v-4m5 4V7m5 8V4"/></svg><span>Estadísticas</span></a></div>
+    </div>
+  </nav>
+  <main id="activity-content" class="wrap">
     <header class="bar"><b>TORRE DE CONTROL</b><span>Lanzamiento · 20–25 min</span></header>
     <section class="hero" id="intro">
       <div class="kicker">Simulador operativo · Juniverse Live</div>
@@ -116,16 +124,22 @@
     let hour = 0, cost = 0, drops = 0, latSum = 0, samples = 0, history = [], running = false;
     const BUDGET = 4200, BASE = 40;
     const $ = (id) => document.getElementById(id);
-    function money(n){return new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(n)}
+    function money(n){return moneyFormat.format(n)}
     function log(msg){const el=$("log");el.insertAdjacentHTML("afterbegin",`<div>${String(hour).padStart(2,"0")}:00 · ${msg}</div>`)}
+    let dots=[];
+    const moneyFormat=new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:0});
     function spawnDots(n){
-      const box=$("users");box.innerHTML="";
-      for(let i=0;i<Math.min(40,n);i++){
-        const d=document.createElement("i");d.className="dot";
-        d.style.left=Math.random()*96+"%";d.style.bottom=Math.random()*40+"%";d.style.animationDelay=(Math.random()*1.8)+"s";
-        d.style.background=Math.random()>0.8?"var(--coral)":"var(--cyan)";
-        box.appendChild(d);
+      if(!dots.length){
+        const fragment=document.createDocumentFragment();
+        dots=Array.from({length:40},()=>{
+          const d=document.createElement('i');d.className='dot';
+          d.style.left=Math.random()*96+'%';d.style.bottom=Math.random()*40+'%';d.style.animationDelay=Math.random()*1.8+'s';
+          d.style.background=Math.random()>.8?'var(--coral)':'var(--cyan)';fragment.append(d);return d;
+        });
+        $('users').append(fragment);
       }
+      const count=Math.min(40,Math.ceil(n));
+      dots.forEach((dot,i)=>{dot.hidden=i>=count});
     }
     function stars(){
       const sky=$("sky");
@@ -156,7 +170,6 @@
       $("rack-us").className="rack"+(flags.region?" hot":"");
     }
     function render(){
-      const s=hour===0&&history.length===0?{d:0,cap:BASE,fail:0,lat:0,hourCost:0}:snapshot(Math.max(0,hour-1));
       $("clock").textContent=String(hour).padStart(2,"0")+":00";
       $("gDemand").textContent=history.length?history.at(-1).d:"0";
       $("gCap").textContent=history.length?history.at(-1).cap:BASE;
@@ -180,7 +193,7 @@
       if(hour>=24) finish();
     }
     function finish(){
-      running=false;
+      stopTimer();running=false;$("sim").classList.add("lab-sim-finished");
       const avg=samples?Math.round(latSum/samples):0;
       const uptime=Math.max(0,Math.round(100-drops/8));
       const score=Math.max(0,100-Math.round(drops/4)-(cost>BUDGET?15:0)-(avg>140?10:0)+(flags.cdn?8:0));
@@ -201,7 +214,13 @@
     }));
     $("start").onclick=()=>{CloudLab.begin();$("intro").classList.add("hidden");$("sim").classList.remove("hidden");stars();render();log("Sala en línea. Configura las capas y avanza la primera hora.");};
     $("tick").onclick=step;
-    $("play").onclick=()=>{if(running)return;running=true;const t=setInterval(()=>{step();if(hour>=24)clearInterval(t);},220)};
+    let timer=null;
+    function stopTimer(){clearInterval(timer);timer=null;}
+    function startTimer(){if(timer!==null||!running||document.hidden)return;timer=setInterval(step,220);}
+    $("play").onclick=()=>{if(running||hour>=24)return;running=true;$("tick").disabled=true;$("play").disabled=true;startTimer()};
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTimer();else startTimer()});
+    addEventListener('pagehide',stopTimer);
+    addEventListener('pageshow',startTimer);
     $("reset").onclick=()=>location.reload();
   </script>
 </body>

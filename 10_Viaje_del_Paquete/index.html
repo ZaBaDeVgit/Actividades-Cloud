@@ -40,11 +40,19 @@
     .hidden{display:none!important}
     @media(max-width:700px){.cards,.layers{grid-template-columns:1fr 1fr}.stop{font-size:.65rem;width:70px}}
   </style>
-  <link rel="stylesheet" href="../assets/shared.css">
-  <script src="../assets/progress.js"></script>
+  <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
+  <script src="../assets/progress.js?v=20261207-perf1"></script>
 </head>
-<body>
-  <main class="wrap">
+<body class="activity-page">
+  <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
+  <nav class="lab-nav" aria-label="Navegación principal">
+    <div class="lab-nav-inner">
+      <a class="lab-brand" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9 6 6 0 0 1 11 3 3 3 0 0 1-1 6H7Z"/></svg><span>CLOUD<span class="brand-light">LAB</span></span></a>
+      <span class="lab-nav-context">Actividad 10 <span>/ 12</span></span>
+      <div class="lab-nav-links"><a href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M19 12H5m5-5-5 5 5 5"/></svg><span>Menú principal</span></a><a href="../estadisticas.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 3v17h17M8 15v-4m5 4V7m5 8V4"/></svg><span>Estadísticas</span></a></div>
+    </div>
+  </nav>
+  <main id="activity-content" class="wrap">
     <header class="bar"><b>VIAJE DEL PAQUETE</b><span>Animación de latencia · 15–20 min</span></header>
     <p class="kicker">Elige señal · elige capa · pulsa play</p>
     <h1>Mira cómo el milisegundo se come el gesto.</h1>
@@ -77,24 +85,36 @@
     ];
     let sig=0,layer="edge",done=[],busy=false;
     const stops=[...document.querySelectorAll(".stop")];
+    const signalList=document.getElementById('signals'),layerList=document.getElementById('layers');
+    signalList.innerHTML=signals.map((s,i)=>`<button class="card" data-i="${i}"><strong>${s.name}</strong><small>${s.need}</small></button>`).join('');
+    layerList.innerHTML=layers.map(l=>`<button class="ly" data-id="${l.id}"><strong>${l.name}</strong><small>${l.ms} ms de referencia</small></button>`).join('');
+    signalList.addEventListener('click',e=>{
+      const button=e.target.closest('[data-i]');if(busy||!button)return;
+      sig=+button.dataset.i;paint();document.getElementById('msg').textContent=signals[sig].story;
+    });
+    layerList.addEventListener('click',e=>{
+      const button=e.target.closest('[data-id]');if(busy||!button)return;layer=button.dataset.id;paint();
+    });
     function paint(){
-      document.getElementById("signals").innerHTML=signals.map((s,i)=>`<button class="card ${i===sig?"on":""}" data-i="${i}" ${done.includes(i)?"style='opacity:.55'":""}><strong>${s.name}</strong><small>${s.need}</small></button>`).join("");
-      document.getElementById("layers").innerHTML=layers.map(l=>`<button class="ly ${l.id===layer?"sel":""}" data-id="${l.id}"><strong>${l.name}</strong><small>${l.ms} ms de referencia</small></button>`).join("");
-      document.querySelectorAll(".card").forEach(b=>b.onclick=()=>{if(busy)return;sig=+b.dataset.i;paint();document.getElementById("msg").textContent=signals[sig].story});
-      document.querySelectorAll(".ly").forEach(b=>b.onclick=()=>{if(busy)return;layer=b.dataset.id;paint()});
+      signalList.querySelectorAll('.card').forEach(button=>{
+        const i=+button.dataset.i;button.classList.toggle('on',i===sig);button.setAttribute('aria-pressed',String(i===sig));button.style.opacity=done.includes(i)?'.55':'';
+      });
+      layerList.querySelectorAll('.ly').forEach(button=>{const selected=button.dataset.id===layer;button.classList.toggle('sel',selected);button.setAttribute('aria-pressed',String(selected))});
     }
     function play(){
       if(busy)return;busy=true;
       document.getElementById("play").disabled=true;document.getElementById("next").disabled=true;
       const s=signals[sig], L=layers.find(l=>l.id===layer);
       const pkt=document.getElementById("pkt");const timer=document.getElementById("timer");
-      pkt.className="pkt";pkt.style.left="8%";
+      const travelPixels=(L.x-8)/100*pkt.parentElement.clientWidth;
+      const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.max(450,Math.min(1000,L.ms*5));
+      pkt.className="pkt";pkt.style.left="8%";pkt.style.transform="translate3d(0,0,0)";
       stops.forEach((st,i)=>st.classList.toggle("active",["mist","edge","fog","cloud"].indexOf(layer)===i));
-      const start=performance.now();
+      const start=performance.now();let lastTimer=-1;
       function frame(now){
-        const t=Math.min(1,(now-start)/Math.max(900,L.ms*12));
-        pkt.style.left=(8+t*(L.x-8))+"%";
-        timer.textContent=Math.round(t*L.ms)+" ms";
+        const t=duration?Math.min(1,(now-start)/duration):1;
+        pkt.style.transform=`translate3d(${t*travelPixels}px,0,0)`;
+        const time=Math.round(t*L.ms);if(time!==lastTimer){timer.textContent=time+" ms";lastTimer=time;}
         if(t<1) requestAnimationFrame(frame);
         else {
           const ok=layer===s.best;
@@ -104,6 +124,7 @@
           const text=ok&&!late?`Llegó en ${L.ms} ms. Encaja con «${s.need}».`:late?`Tarde: ${L.ms} ms para un límite de ${s.limit} ms. ${s.story}`:`Rápido, pero incompleto: esta señal necesita ${s.best.toUpperCase()}. ${s.story}`;
           document.getElementById("msg").textContent=text;
           if(!done.includes(sig)) done.push(sig);
+          paint();
           document.getElementById("next").disabled=done.length===signals.length;
           busy=false;document.getElementById("play").disabled=false;
           if(done.length===signals.length) finish();

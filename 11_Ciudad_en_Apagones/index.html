@@ -34,11 +34,19 @@
     .hidden{display:none!important}
     .ghost{position:fixed;z-index:9;padding:8px 10px;background:var(--pink);color:#2a0a16;border-radius:8px;font-weight:800;pointer-events:none}
   </style>
-  <link rel="stylesheet" href="../assets/shared.css">
-  <script src="../assets/progress.js"></script>
+  <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
+  <script src="../assets/progress.js?v=20261207-perf1"></script>
 </head>
-<body>
-  <main class="wrap">
+<body class="activity-page">
+  <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
+  <nav class="lab-nav" aria-label="Navegación principal">
+    <div class="lab-nav-inner">
+      <a class="lab-brand" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9 6 6 0 0 1 11 3 3 3 0 0 1-1 6H7Z"/></svg><span>CLOUD<span class="brand-light">LAB</span></span></a>
+      <span class="lab-nav-context">Actividad 11 <span>/ 12</span></span>
+      <div class="lab-nav-links"><a href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M19 12H5m5-5-5 5 5 5"/></svg><span>Menú principal</span></a><a href="../estadisticas.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 3v17h17M8 15v-4m5 4V7m5 8V4"/></svg><span>Estadísticas</span></a></div>
+    </div>
+  </nav>
+  <main id="activity-content" class="wrap">
     <header class="bar"><b>CIUDAD EN APAGONES</b><span>Noche de incidentes · 15–20 min</span></header>
     <p class="kicker">Arrastra un equipo al edificio oscuro</p>
     <h1>No todo apagón se apaga desde el proveedor.</h1>
@@ -95,14 +103,15 @@
       t.addEventListener("pointerdown",e=>{
         if(ghost||e.button!==0||current>=buildings.length)return;
         dragId=t.dataset.id;ghost=document.createElement("div");ghost.className="ghost";ghost.textContent=t.querySelector("strong").textContent;document.body.appendChild(ghost);
-        const move=ev=>{ghost.style.left=ev.clientX+10+"px";ghost.style.top=ev.clientY+10+"px"};
+        const move=CloudLab.frameTask(ev=>{if(ghost)ghost.style.transform=`translate3d(${ev.clientX+10}px,${ev.clientY+10}px,0)`});
+        move(e);
         const up=ev=>{
           const hit=document.elementFromPoint(ev.clientX,ev.clientY);
           const b=hit&&hit.closest(".b");
           if(b) resolve(b.dataset.id,dragId);
           cleanup();
         };
-        const cleanup=()=>{ghost?.remove();ghost=null;dragId=null;removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",cleanup)};
+        const cleanup=()=>{move.cancel();ghost?.remove();ghost=null;dragId=null;removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",cleanup)};
         addEventListener("pointermove",move);addEventListener("pointerup",up);addEventListener("pointercancel",cleanup);
       });
     });

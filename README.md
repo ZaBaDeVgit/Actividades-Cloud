@@ -88,3 +88,22 @@ El test usa `http://localhost:3000/` por defecto; acepta `BASE_URL` y, opcionalm
 5. GitHub Pages publicará automáticamente el menú principal y todas las actividades en sus subcarpetas.
 
 No hace falta compilar ni ejecutar comandos. El archivo `.nojekyll` evita que GitHub Pages procese los archivos como un sitio Jekyll. Los nombres de las actividades y los casos son originales; los escenarios y cifras de costes son didácticos.
+
+## Fluidez y navegación (revisión de rendimiento)
+
+- La barra de navegación está incluida en el HTML de las **12 actividades**, también en Misión Juniverse. El enlace para volver al menú funciona incluso si JavaScript está desactivado o no llega a cargar. El reto 01 incluye además un enlace explícito junto al pie de la actividad.
+- Los controles de costes y demanda agrupan sus cambios con `requestAnimationFrame`: como máximo una actualización por fotograma. Al validar o guardar, se aplica primero cualquier cambio pendiente para no puntuar con cifras antiguas.
+- La cuadrícula y la curva de demanda estáticas se dibujan una sola vez. El cableado reutiliza sus nodos SVG y lee las posiciones antes de modificar el dibujo. Los movimientos de cables y fichas se agrupan por fotograma; las fichas usan `transform` en vez de cambiar `left/top` continuamente.
+- La matriz actualiza solo la celda elegida, conservando el foco del teclado. Los botones del viaje del paquete tampoco se reconstruyen al cambiar de capa.
+- El progreso se actualiza inmediatamente en memoria y sus escrituras en `localStorage` se agrupan durante 100 ms. Al abandonar u ocultar la página se fuerza el guardado pendiente. Consultar una página ya no reescribe todo el historial, y los resúmenes de estadísticas se reutilizan hasta que cambien los datos.
+- Se han retirado el desenfoque de la barra fija y la animación de entrada de toda la actividad. El desplazamiento es inmediato, sin desplazamientos suaves globales que retrasen las interacciones.
+- Torre de control reutiliza sus partículas y detiene su reloj automático en segundo plano. Los cables ya no mantienen animaciones infinitas. Las animaciones decorativas se pausan al ocultar la pestaña; el viaje del paquete respeta movimiento reducido y usa una transición visual más breve, sin cambiar sus latencias didácticas ni su corrección.
+- Los enlaces a los recursos compartidos llevan una versión para que una publicación nueva no reutilice CSS o JavaScript antiguos de la caché. Al modificar esos recursos en futuras publicaciones, actualiza también esa versión en las páginas HTML.
+
+Además del recorrido completo (`node tests/browser.cjs`), se pueden ejecutar las regresiones de rendimiento con el mismo servidor y Playwright:
+
+```sh
+node tests/performance.cjs
+```
+
+Esta prueba verifica navegación sin JavaScript en las 12 actividades, guardado al salir de inmediato, foco del teclado, pausa del reloj en segundo plano, arrastre real de cables, reutilización de nodos SVG y vistas móviles. Comprueba también dos ráfagas sintéticas: **240 eventos de entrada en una misma tarea → 1 actualización del gráfico y 0 reconstrucciones de cuadrícula**; **9 actualizaciones seguidas de progreso → 1 escritura en almacenamiento**. Son comprobaciones de trabajo evitado, no una promesa de FPS o velocidad de red en cualquier dispositivo.
