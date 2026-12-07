@@ -36,11 +36,19 @@
     .hidden{display:none!important}
     @media(max-width:760px){.floor{min-height:720px}.machine,.rack{transform:scale(.92)}}
   </style>
-  <link rel="stylesheet" href="../assets/shared.css">
-  <script src="../assets/progress.js"></script>
+  <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
+  <script src="../assets/progress.js?v=20261207-perf1"></script>
 </head>
-<body>
-  <main class="wrap">
+<body class="activity-page">
+  <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
+  <nav class="lab-nav" aria-label="Navegación principal">
+    <div class="lab-nav-inner">
+      <a class="lab-brand" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9 6 6 0 0 1 11 3 3 3 0 0 1-1 6H7Z"/></svg><span>CLOUD<span class="brand-light">LAB</span></span></a>
+      <span class="lab-nav-context">Actividad 08 <span>/ 12</span></span>
+      <div class="lab-nav-links"><a href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M19 12H5m5-5-5 5 5 5"/></svg><span>Menú principal</span></a><a href="../estadisticas.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 3v17h17M8 15v-4m5 4V7m5 8V4"/></svg><span>Estadísticas</span></a></div>
+    </div>
+  </nav>
+  <main id="activity-content" class="wrap">
     <header class="bar"><b>CABLEADO DE PLANTA</b><span>Taller de capas · 15–20 min</span></header>
     <p class="kicker">Arrastra un cable desde cada máquina</p>
     <h1>Conecta cada señal a la capa que debe pensar.</h1>
@@ -96,25 +104,45 @@
       const f=floor.getBoundingClientRect();
       return {x:a.left-f.left+a.width/2,y:a.top-f.top+a.height/2};
     }
+    const wireNodes=new Map();
+    const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+    const scheduleDraw=CloudLab.frameTask(draw);
     function draw(){
-      svg.innerHTML="";
+      // Read every position before touching the SVG, avoiding a layout per cable.
+      const floorRect=floor.getBoundingClientRect();
+      const points=new Map();
+      floor.querySelectorAll('.port').forEach(port=>{
+        const rect=port.getBoundingClientRect();
+        points.set(port.dataset.from||port.dataset.to,{x:rect.left-floorRect.left+rect.width/2,y:rect.top-floorRect.top+rect.height/2});
+      });
+      for(const [from,node] of wireNodes){if(!links[from]){node.group.remove();wireNodes.delete(from)}}
       Object.entries(links).forEach(([from,to])=>{
-        const a=center(`#${from} .port`);
-        const b=center(`.rack[data-id="${to}"] .in`);
-        const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+        const a=points.get(from),b=points.get(to);
         const d=`M ${a.x} ${a.y} C ${a.x} ${a.y+80}, ${b.x} ${b.y-80}, ${b.x} ${b.y}`;
-        path.setAttribute("d",d);path.setAttribute("fill","none");
-        path.setAttribute("stroke",document.getElementById(from).classList.contains("ok")?"#2f7a6d":document.getElementById(from).classList.contains("bad")?"#c45c43":"#d98a3a");
-        path.setAttribute("stroke-width","3");svg.appendChild(path);
-        const bead=document.createElementNS("http://www.w3.org/2000/svg","circle");
-        bead.setAttribute("r","5");bead.setAttribute("fill","#2c4458");
-        const anim=document.createElementNS("http://www.w3.org/2000/svg","animateMotion");
-        anim.setAttribute("dur","1.6s");anim.setAttribute("repeatCount","indefinite");anim.setAttribute("path",d);
-        bead.appendChild(anim);svg.appendChild(bead);
+        let node=wireNodes.get(from);
+        if(!node){
+          const make=tag=>document.createElementNS("http://www.w3.org/2000/svg",tag);
+          const group=make('g'),path=make('path'),bead=make('circle'),anim=make('animateMotion');
+          path.setAttribute('fill','none');path.setAttribute('stroke-width','3');
+          bead.setAttribute('r','5');bead.setAttribute('fill','#2c4458');
+          anim.setAttribute('begin','indefinite');anim.setAttribute('dur','1.2s');anim.setAttribute('repeatCount','2');
+          bead.append(anim);group.append(path,bead);svg.append(group);
+          node={group,path,bead,anim,d:null};wireNodes.set(from,node);
+        }
+        node.bead.style.display=reducedMotion.matches?'none':'';
+        if(node.d!==d){node.path.setAttribute('d',d);node.anim.setAttribute('path',d);node.d=d;if(!reducedMotion.matches&&!document.hidden)node.anim.beginElement?.()}
+        const machine=document.getElementById(from);
+        node.path.setAttribute('stroke',machine.classList.contains('ok')?'#2f7a6d':machine.classList.contains('bad')?'#c45c43':'#d98a3a');
       });
       syncControls();
       document.getElementById("done").textContent=`${Object.keys(links).length} / 8 enlaces`;
     }
+    let pointerPosition=null;
+    const moveCable=CloudLab.frameTask(()=>{
+      if(!drag||!temp||!pointerPosition)return;
+      const a=center(`#${drag} .port`),p=pointer(pointerPosition);
+      temp.setAttribute('d',`M ${a.x} ${a.y} L ${p.x} ${p.y}`);
+    });
     function pointer(e){const f=floor.getBoundingClientRect();const t=e.touches?e.touches[0]:e;return {x:t.clientX-f.left,y:t.clientY-f.top,raw:t}}
     floor.addEventListener("pointerdown",e=>{
       const port=e.target.closest(".port:not(.in)");if(!port)return;
@@ -125,19 +153,19 @@
     });
     floor.addEventListener("pointermove",e=>{
       if(!drag||!temp)return;
-      const a=center(`#${drag} .port`);const p=pointer(e);
-      temp.setAttribute("d",`M ${a.x} ${a.y} L ${p.x} ${p.y}`);
+      pointerPosition={clientX:e.clientX,clientY:e.clientY};moveCable();
     });
+    function clearDrag(){moveCable.cancel();temp?.remove();drag=null;temp=null;pointerPosition=null;}
     function endDrag(e){
       if(!drag)return;
       const p=e.changedTouches?e.changedTouches[0]:e;
       const hit=document.elementFromPoint(p.clientX,p.clientY);
       const to=hit&&hit.closest("[data-to],.rack");
       if(to){links[drag]=to.dataset.to||to.dataset.id;document.getElementById(drag).classList.remove("ok","bad")}
-      drag=null;temp=null;draw();
+      clearDrag();draw();
     }
     floor.addEventListener("pointerup",endDrag);
-    floor.addEventListener("pointercancel",()=>{drag=null;temp=null;draw()});
+    floor.addEventListener("pointercancel",()=>{clearDrag();draw()});
     document.getElementById("clear").onclick=()=>{CloudLab.begin();Object.keys(links).forEach(k=>delete links[k]);machines.forEach(m=>document.getElementById(m.id).classList.remove("ok","bad"));document.getElementById("report").classList.add("hidden");document.getElementById("score").textContent="0 correctos";draw()};
     document.getElementById("check").onclick=()=>{
       let right=0;
@@ -162,7 +190,8 @@
       document.getElementById(select.dataset.machine).classList.remove('ok','bad');draw();
     }));
     place();draw();
-    addEventListener("resize",draw);
+    addEventListener("resize",scheduleDraw);
+    reducedMotion.addEventListener("change",scheduleDraw);
   </script>
 </body>
 </html>

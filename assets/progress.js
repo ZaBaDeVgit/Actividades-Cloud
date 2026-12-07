@@ -38,16 +38,26 @@
     if (raw) {
       const data = JSON.parse(raw);
       if (data.version !== 1 || !Array.isArray(data.attempts)) throw new Error('Invalid progress');
-      state.attempts = data.attempts.filter(a => a && catalog.some(c => c.id === a.activity) && typeof a.id === 'string' && Number.isFinite(a.startedAt) && a.answers && typeof a.answers === 'object' && !Array.isArray(a.answers) && Object.values(a.answers).every(v => v && Number.isFinite(v.correct) && Number.isFinite(v.total) && v.correct >= 0 && v.total >= v.correct) && (a.kind === undefined || ['quiz', 'simulation', 'open'].includes(a.kind)) && (a.metric == null || (Number.isFinite(a.metric) && a.metric >= 0 && a.metric <= 100)));
+      state.attempts = data.attempts.slice(-300).filter(a => a && catalog.some(c => c.id === a.activity) && typeof a.id === 'string' && Number.isFinite(a.startedAt) && a.answers && typeof a.answers === 'object' && !Array.isArray(a.answers) && Object.values(a.answers).every(v => v && Number.isFinite(v.correct) && Number.isFinite(v.total) && v.correct >= 0 && v.total >= v.correct) && (a.kind === undefined || ['quiz', 'simulation', 'open'].includes(a.kind)) && (a.metric == null || (Number.isFinite(a.metric) && a.metric >= 0 && a.metric <= 100)));
     }
-    localStorage.setItem(KEY, JSON.stringify(state));
   } catch (_) { available = false; }
   let current = null;
   let lastSignature = null;
   const activity = catalog.find(c => location.pathname.split('/').includes(c.id));
+  let pendingSave = null;
+  const summaries = new Map();
+  function flush() {
+    if (pendingSave === null) return;
+    clearTimeout(pendingSave); pendingSave = null;
+    const wasAvailable = available;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); available = true; } catch (_) { available = false; }
+    if (wasAvailable !== available) document.dispatchEvent(new CustomEvent('cloud-progress'));
+  }
+  // Update the exercise immediately; batch synchronous storage work after the next paint.
   function save() {
+    summaries.clear();
     state.attempts = state.attempts.slice(-300);
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) { available = false; }
+    if (pendingSave === null) pendingSave = setTimeout(flush, 100);
     document.dispatchEvent(new CustomEvent('cloud-progress'));
   }
   function begin() {
@@ -88,20 +98,38 @@
     state = {version: 1, attempts: []}; current = null; lastSignature = null; save();
   }
   function summary(id) {
+    if (summaries.has(id)) return summaries.get(id);
     const attempts = state.attempts.filter(a => a.activity === id);
     const completed = attempts.filter(a => a.completed);
     const scores = completed.filter(a => (a.kind || 'quiz') === 'quiz').map(a => {const t = totals([a]); return t.total ? Math.round(t.correct / t.total * 100) : null;}).filter(n => n !== null);
-    return {attempts, completed, best: scores.length ? Math.max(...scores) : null};
+    const result = {attempts, completed, best: scores.length ? Math.max(...scores) : null};
+    summaries.set(id, result);
+    return result;
   }
-  window.CloudLab = {catalog, icon, begin, record, finish, totals, reset, summary, get attempts() { return state.attempts; }, get available() { return available; }};
+  // Coalesce fast input/pointer events into at most one update per display frame.
+  function frameTask(callback) {
+    let frame = null, args;
+    function run() { frame = null; callback(...args); }
+    function schedule(...latest) {
+      args = latest;
+      if (frame === null) frame = requestAnimationFrame(run);
+    }
+    schedule.cancel = () => { if (frame !== null) cancelAnimationFrame(frame); frame = null; };
+    schedule.flush = () => { if (frame !== null) { schedule.cancel(); run(); } };
+    return schedule;
+  }
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flush();
+    document.documentElement.classList.toggle('lab-paused', document.hidden);
+    document.querySelectorAll('svg').forEach(svg => {
+      if (document.hidden) svg.pauseAnimations?.(); else svg.unpauseAnimations?.();
+    });
+  });
+  window.CloudLab = {catalog, icon, begin, record, finish, totals, reset, summary, flush, frameTask, get attempts() { return state.attempts; }, get available() { return available; }};
   document.addEventListener('DOMContentLoaded', () => {
     if (!activity) return;
     document.body.classList.add('activity-page');
-    const nav = document.createElement('nav');
-    nav.className = 'lab-nav'; nav.setAttribute('aria-label', 'Navegación principal');
-    nav.innerHTML = `<div class="lab-nav-inner"><a class="lab-brand" href="../index.html">${icon('cloud')}<span>CLOUD<span class="brand-light">LAB</span></span></a><span class="lab-nav-context">Actividad ${activity.number} <span>/ 12</span></span><div class="lab-nav-links"><a href="../index.html">${icon('back')}<span>Menú principal</span></a><a href="../estadisticas.html">${icon('chart')}<span>Estadísticas</span></a></div></div>`;
-    const skip = document.createElement('a'); skip.href = '#activity-content'; skip.className = 'skip-link'; skip.textContent = 'Saltar a la actividad';
-    document.body.prepend(nav); document.body.prepend(skip);
     const main = document.querySelector('main');
     if (main) {
       main.id = 'activity-content';
@@ -109,7 +137,7 @@
       const next = catalog[catalog.indexOf(activity) + 1];
       footer.innerHTML = `<div><span class="lab-eyebrow">TU ITINERARIO CLOUD</span><p>${activity.title}</p><small id="save-status" role="status"></small></div><div class="lab-footer-links"><a class="lab-button lab-button-light" href="../index.html">${icon('back')} Menú principal</a>${next ? `<a class="lab-button lab-button-primary" href="../${next.id}/index.html">Siguiente actividad ${icon('arrow')}</a>` : `<a class="lab-button lab-button-primary" href="../estadisticas.html">Ver mi progreso ${icon('chart')}</a>`}</div>`;
       main.append(footer);
-      const update = () => {document.getElementById('save-status').textContent = available ? 'Tu progreso se guarda automáticamente en este navegador.' : 'Almacenamiento no disponible: el progreso solo durará mientras esta página siga abierta.';};
+      const update = () => {const status=document.getElementById('save-status');const message = available ? 'Tu progreso se guarda automáticamente en este navegador.' : 'Almacenamiento no disponible: el progreso solo durará mientras esta página siga abierta.';if(status.textContent!==message)status.textContent=message;};
       document.addEventListener('cloud-progress', update); update();
     }
     // Announce dynamically generated feedback without moving keyboard focus away.

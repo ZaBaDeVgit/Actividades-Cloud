@@ -35,11 +35,19 @@
     .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
     @media(max-width:700px){.blocks,.stats{grid-template-columns:1fr 1fr}}
   </style>
-  <link rel="stylesheet" href="../assets/shared.css">
-  <script src="../assets/progress.js"></script>
+  <link rel="stylesheet" href="../assets/shared.css?v=20261207-perf1">
+  <script src="../assets/progress.js?v=20261207-perf1"></script>
 </head>
-<body>
-  <main class="wrap">
+<body class="activity-page">
+  <a class="skip-link" href="#activity-content">Saltar a la actividad</a>
+  <nav class="lab-nav" aria-label="Navegación principal">
+    <div class="lab-nav-inner">
+      <a class="lab-brand" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9 6 6 0 0 1 11 3 3 3 0 0 1-1 6H7Z"/></svg><span>CLOUD<span class="brand-light">LAB</span></span></a>
+      <span class="lab-nav-context">Actividad 12 <span>/ 12</span></span>
+      <div class="lab-nav-links"><a href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M19 12H5m5-5-5 5 5 5"/></svg><span>Menú principal</span></a><a href="../estadisticas.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 3v17h17M8 15v-4m5 4V7m5 8V4"/></svg><span>Estadísticas</span></a></div>
+    </div>
+  </nav>
+  <main id="activity-content" class="wrap">
     <header class="bar"><b>CURVA DE DEMANDA</b><span>Pintar capacidad · 20–25 min</span></header>
     <p class="kicker">Seis bloques de cuatro horas</p>
     <h1>El pico de las 18:00 no cabe en una media.</h1>
@@ -79,43 +87,49 @@
     let cap=[40,40,40,40,80,40];
     const x=h=>40+h*(660/23), y=v=>196-(v/110)*170;
     function capAt(h){return cap[Math.min(5,Math.floor(h/4))]}
+    const moneyFormat=new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:0});
+    const scheduleDraw=CloudLab.frameTask(draw);
+    // Grid and demand never change when a capacity slider moves.
+    document.getElementById("grid").innerHTML=Array.from({length:5},(_,i)=>{
+      const yy=16+i*45;return `<line x1="40" y1="${yy}" x2="700" y2="${yy}" stroke="#d5e6dc"/>`;
+    }).join("");
+    const demPts=demand.map((v,h)=>`${x(h)},${y(v)}`).join(" ");
+    document.getElementById("demLine").setAttribute("points",demPts);
+    const reverseDemand=[...demand.keys()].reverse().map(h=>`${x(h)},${y(demand[h])}`).join(" ");
     function draw(){
-      const grid=document.getElementById("grid");grid.innerHTML="";
-      for(let i=0;i<=4;i++){const yy=16+i*45;grid.innerHTML+=`<line x1="40" y1="${yy}" x2="700" y2="${yy}" stroke="#d5e6dc"/>`}
-      const demPts=demand.map((v,h)=>`${x(h)},${y(v)}`).join(" ");
       const capPts=demand.map((_,h)=>`${x(h)},${y(capAt(h))}`).join(" ");
-      document.getElementById("demLine").setAttribute("points",demPts);
       document.getElementById("capLine").setAttribute("points",capPts);
-      let waste="",fail="",w=0,f=0,served=0,total=0,cost=0;
+      let w=0,f=0,served=0,total=0,cost=0;
       demand.forEach((d,h)=>{
         const c=capAt(h);total+=d;served+=Math.min(d,c);
-        if(c>d){w+=c-d;waste+=`${x(h)},${y(c)} `} 
-        if(d>c){f+=d-c;fail+=`${x(h)},${y(d)} `}
+        if(c>d){w+=c-d;}
+        if(d>c){f+=d-c;}
         cost+=c*1.8;
       });
-      const wastePoly=demand.map((d,h)=>`${x(h)},${y(Math.max(d,capAt(h)))}`).join(" ")+" "+[...demand.keys()].reverse().map(h=>`${x(h)},${y(demand[h])}`).join(" ");
-      const failPoly=demand.map((d,h)=>`${x(h)},${y(d)}`).join(" ")+" "+[...demand.keys()].reverse().map(h=>`${x(h)},${y(Math.min(demand[h],capAt(h)))}`).join(" ");
+      const wastePoly=demand.map((d,h)=>`${x(h)},${y(Math.max(d,capAt(h)))}`).join(" ")+" "+reverseDemand;
+      const failPoly=demPts+" "+[...demand.keys()].reverse().map(h=>`${x(h)},${y(Math.min(demand[h],capAt(h)))}`).join(" ");
       document.getElementById("waste").setAttribute("points",wastePoly);
       document.getElementById("fail").setAttribute("points",failPoly);
       document.getElementById("cov").textContent=Math.round(served/total*100)+"%";
       document.getElementById("wasteN").textContent=Math.round(w);
       document.getElementById("failN").textContent=Math.round(f);
-      document.getElementById("cost").textContent=new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(cost);
+      document.getElementById("cost").textContent=moneyFormat.format(cost);
       document.getElementById("stWaste").classList.toggle("bad",w>400);
       document.getElementById("stFail").classList.toggle("bad",f>80);
     }
     const blocks=document.getElementById("blocks");
     function sliders(){
       blocks.innerHTML=labels.map((l,i)=>`<div class="blk"><label for="capacity-${i}"><span>${l}</span><output>${cap[i]}</output></label><input id="capacity-${i}" type="range" min="5" max="110" step="5" value="${cap[i]}" data-i="${i}"></div>`).join("");
-      blocks.querySelectorAll("input").forEach(inp=>inp.oninput=()=>{cap[+inp.dataset.i]=+inp.value;inp.previousElementSibling.querySelector("output").textContent=inp.value;draw()});
+      blocks.querySelectorAll("input").forEach(inp=>inp.oninput=()=>{cap[+inp.dataset.i]=+inp.value;inp.previousElementSibling.querySelector("output").textContent=inp.value;scheduleDraw()});
     }
     document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
       if(b.dataset.p==="flat") cap=[100,100,100,100,100,100];
       if(b.dataset.p==="mean") cap=[40,40,40,40,40,40];
       if(b.dataset.p==="fit") cap=[10,15,35,40,100,40];
-      sliders();draw();
+      scheduleDraw.cancel();sliders();draw();
     });
     document.getElementById("lock").onclick=()=>{
+      scheduleDraw.flush();
       const f=+document.getElementById("failN").textContent,w=+document.getElementById("wasteN").textContent;
       const r=document.getElementById("report");r.classList.remove("hidden");
       CloudLab.finish({kind:"simulation",metric:((f<40?1:0)+(w<350?1:0))*50,signature:JSON.stringify(cap)});
